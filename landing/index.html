@@ -39,7 +39,7 @@
 <!-- Open Graph (Facebook / Messenger link previews) -->
 <meta property="og:title" content="C-Tech Automotive | Trusted PMS, Oil Change &amp; Auto Services in Bulacan" />
 <meta property="og:description" content="Diagnostic-first PMS, change oil & auto repair for cars and trucks in Pulilan, Bulacan. Transparent pricing and free estimates." />
-<meta property="og:image" content="https://ctechautomotiveph.com/assets/shop-collage.png" />
+<meta property="og:image" content="https://ctechautomotiveph.com/assets/shop-collage.jpg" />
 <meta property="og:url" content="https://ctechautomotiveph.com/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="C-Tech Automotive" />
@@ -49,14 +49,14 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="C-Tech Automotive | Trusted PMS, Oil Change &amp; Auto Services in Bulacan" />
 <meta name="twitter:description" content="Diagnostic-first PMS, change oil & auto repair for cars and trucks in Pulilan, Bulacan. Transparent pricing and free estimates." />
-<meta name="twitter:image" content="https://ctechautomotiveph.com/assets/shop-collage.png" />
+<meta name="twitter:image" content="https://ctechautomotiveph.com/assets/shop-collage.jpg" />
 
 <!-- Structured data (Google rich results) -->
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"AutoRepair","name":"C-Tech Automotive","url":"https://ctechautomotiveph.com/","logo":"https://ctechautomotiveph.com/ctech-logo.png","image":"https://ctechautomotiveph.com/assets/shop-collage.png","description":"Honest, diagnostic-first PMS, change oil and auto repair for cars and trucks in Pulilan, Bulacan. Transparent pricing and free estimates.","telephone":"+639981516245","priceRange":"₱₱","address":{"@type":"PostalAddress","streetAddress":"9016 DRT Highway, Sto. Cristo","addressLocality":"Pulilan","addressRegion":"Bulacan","addressCountry":"PH"},"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"08:00","closes":"17:00"}],"sameAs":["https://www.facebook.com/cteachautomotive"]}
+{"@context":"https://schema.org","@type":"AutoRepair","name":"C-Tech Automotive","url":"https://ctechautomotiveph.com/","logo":"https://ctechautomotiveph.com/ctech-logo.png","image":"https://ctechautomotiveph.com/assets/shop-collage.jpg","description":"Honest, diagnostic-first PMS, change oil and auto repair for cars and trucks in Pulilan, Bulacan. Transparent pricing and free estimates.","telephone":"+639981516245","priceRange":"₱₱","address":{"@type":"PostalAddress","streetAddress":"9016 DRT Highway, Sto. Cristo","addressLocality":"Pulilan","addressRegion":"Bulacan","addressCountry":"PH"},"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"08:00","closes":"17:00"}],"sameAs":["https://www.facebook.com/cteachautomotive"]}
 </script>
 
-<link rel="icon" type="image/png" href="/ctech-logo.png" />
+<link rel="icon" type="image/png" href="/assets/ctech-logo-256.png" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -115,6 +115,7 @@
     box-shadow: 0 0 8px rgba(34,197,94,0.5);
     animation: pulse 2s infinite;
   }
+  .status-bar .dot.closed { background: var(--gray-500); box-shadow: none; animation: none; }
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
 
   /* NAV */
@@ -125,6 +126,16 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    position: relative;
+  }
+  .nav-actions { display: flex; align-items: center; gap: 8px; }
+  .nav-toggle {
+    display: none;
+    width: 40px; height: 40px;
+    align-items: center; justify-content: center;
+    background: transparent; color: var(--cream);
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 6px;
+    font-size: 20px; line-height: 1; cursor: pointer;
   }
   .logo-row { display: flex; align-items: center; gap: 12px; }
   .logo-img {
@@ -165,6 +176,22 @@
   }
   .nav-cta:hover { background: var(--yellow-bright); transform: translateY(-1px); }
   @media (max-width: 768px) { .nav-links { display: none; } .nav-cta { font-size: 11px; padding: 6px 10px; } }
+  @media (max-width: 768px) {
+    nav { padding: 12px 16px; }
+    .logo-img { height: 52px; }
+    .logo-text { font-size: 16px; }
+    .nav-toggle { display: inline-flex; }
+    .nav-links.open {
+      display: flex; flex-direction: column; gap: 0;
+      position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+      background: var(--navy); padding: 4px 16px 12px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 12px 24px rgba(0,0,0,0.3);
+    }
+    .nav-links.open a { padding: 14px 4px; font-size: 16px; opacity: 1; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .nav-links.open a:last-child { border-bottom: none; }
+  }
+  @media (max-width: 380px) { .logo-text small { display: none; } }
 
   /* HERO */
   .hero {
@@ -432,7 +459,12 @@
     transition: all 0.15s;
   }
   .submit-btn:hover { background: var(--navy-soft); transform: translateY(-1px); }
-  .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .submit-btn:disabled { background: var(--gray-300); color: var(--gray-700); cursor: not-allowed; transform: none; }
+  .submit-hint {
+    text-align: center; font-size: 13px; font-weight: 600;
+    color: var(--navy-soft); margin-top: 10px;
+  }
+  .submit-hint:empty { display: none; }
   .submit-btn .arrow { transition: transform 0.2s; }
   .submit-btn:hover .arrow { transform: translateX(3px); }
   .micro-note {
@@ -1609,29 +1641,75 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
 </svg>
 
 <div class="status-bar">
-  <span><span class="dot"></span>Open Now · Mon-Sat 8AM-5PM</span>
+  <span id="open-status"><span class="dot"></span>Mon-Sat 8AM-5PM</span>
   <span>📞 0998-1516-245</span>
 </div>
 
 <nav>
   <div class="logo-row">
-    <img class="logo-img" src="ctech-logo.png" alt="C-Tech Automotive">
+    <img class="logo-img" src="assets/ctech-logo-256.png" width="58" height="72" alt="C-Tech Automotive">
     <div class="logo-text">C-Tech Automotive<small>Cars &amp; Trucks</small></div>
   </div>
-  <div class="nav-links">
+  <div class="nav-links" id="nav-links">
     <a href="services.html">Services</a>
     <a href="homeservice.html">Home Service</a>
     <a href="#how">How It Works</a>
     <a href="#shop">Our Shop</a>
     <a href="#contact">Contact</a>
   </div>
-  <a href="#calc" class="nav-cta">Get Free Estimate</a>
+  <div class="nav-actions">
+    <a href="#calc" class="nav-cta">Get Free Estimate</a>
+    <button type="button" class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">☰</button>
+  </div>
 </nav>
+<script>
+// Live open/closed badge — shop hours Mon–Sat 8AM–5PM, always in Manila time.
+(function () {
+  var el = document.getElementById('open-status');
+  if (!el || !window.Intl) return;
+  var p = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'short', hour: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+  var day = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday);
+  var hr = parseInt(p.hour, 10) % 24;
+  var workday = day >= 1 && day <= 6;
+  if (workday && hr >= 8 && hr < 17) {
+    el.innerHTML = '<span class="dot"></span>Open Now · Until 5PM';
+    return;
+  }
+  var when = (workday && hr < 8) ? 'Today' : (day === 6 || day === 0) ? 'Monday' : 'Tomorrow';
+  el.innerHTML = '<span class="dot closed"></span>Closed · Opens 8AM ' + when;
+})();
+// Mobile menu toggle
+(function () {
+  var btn = document.querySelector('.nav-toggle');
+  var links = document.getElementById('nav-links');
+  if (!btn || !links) return;
+  function setOpen(open) {
+    links.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open);
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    btn.textContent = open ? '✕' : '☰';
+  }
+  btn.addEventListener('click', function () { setOpen(!links.classList.contains('open')); });
+  links.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+})();
+</script>
 
 <section class="hero">
-  <video class="hero-video" autoplay muted loop playsinline preload="auto" poster="assets/shop-exterior.jpg">
-    <source src="assets/hero-video.mp4" type="video/mp4">
-  </video>
+  <video class="hero-video" autoplay muted loop playsinline preload="none" poster="assets/shop-exterior.jpg" data-src="assets/hero-video.mp4"></video>
+  <script>
+  // Phones (and Save-Data users) keep the poster photo; the 840KB video only loads on wider screens.
+  (function () {
+    var v = document.currentScript.previousElementSibling;
+    var saveData = navigator.connection && navigator.connection.saveData;
+    if (saveData || !matchMedia('(min-width: 769px)').matches) return;
+    v.src = v.dataset.src;
+    var play = v.play();
+    if (play && play.catch) play.catch(function () {});
+  })();
+  </script>
   <div class="hero-overlay"></div>
   <div class="hero-container">
     <div>
@@ -1759,8 +1837,9 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
             </div>
           </div>
         </div>
-        <button class="submit-btn" id="submit" disabled>Get My Free Estimate<span class="arrow">→</span></button>
-        <div class="micro-note">⚡ Estimate ready in 3 seconds</div>
+        <button class="submit-btn" id="submit" disabled aria-describedby="submit-hint">Get My Free Estimate<span class="arrow">→</span></button>
+        <div class="submit-hint" id="submit-hint" aria-live="polite">Pick your brand to start</div>
+        <div class="micro-note">⚡ Your price shows instantly · we only use your number to confirm your slot</div>
       </div>
 
       <!-- CHANGE OIL CALCULATOR -->
@@ -1815,8 +1894,9 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
             </div>
           </div>
         </div>
-        <button class="submit-btn" id="co-submit" disabled>Get My Oil Change Estimate<span class="arrow">→</span></button>
-        <div class="micro-note">⚡ Estimate ready in 3 seconds</div>
+        <button class="submit-btn" id="co-submit" disabled aria-describedby="co-submit-hint">Get My Oil Change Estimate<span class="arrow">→</span></button>
+        <div class="submit-hint" id="co-submit-hint" aria-live="polite">Pick your brand to start</div>
+        <div class="micro-note">⚡ Your price shows instantly · we only use your number to confirm your slot</div>
       </div>
 
       <!-- REPAIR INQUIRY FORM -->
@@ -2232,7 +2312,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
   <div class="proof-container">
     <div class="proof-flex">
       <div class="proof-photos">
-        <img src="assets/shop-collage.png" alt="C-Tech Automotive shop, team, and service work in Pulilan, Bulacan">
+        <img src="assets/shop-collage.jpg" loading="lazy" width="1200" height="900" alt="C-Tech Automotive shop, team, and service work in Pulilan, Bulacan">
       </div>
       <div class="proof-text">
         <div class="section-tag">A REAL SHOP · A REAL TEAM</div>
@@ -2258,7 +2338,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
     <div class="footer-top">
       <div>
         <div class="footer-brand-row">
-          <img class="logo-img" src="ctech-logo.png" alt="C-Tech Automotive">
+          <img class="logo-img" src="assets/ctech-logo-256.png" width="58" height="72" alt="C-Tech Automotive">
           <span class="brand-name">C-Tech Automotive</span>
         </div>
         <div class="footer-tagline">NEXT-LEVEL AUTOMOTIVE EXCELLENCE</div>
@@ -2293,7 +2373,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
     <div class="footer-powered">
       Powered by
       <a href="https://www.facebook.com/TotoGaragehomeservice/" target="_blank" rel="noopener">
-        <img src="assets/dealerpath.png" alt="DealerPath Digital">
+        <img src="assets/dealerpath-sm.png" alt="DealerPath Digital">
         DealerPath Digital
       </a>
     </div>
@@ -2966,8 +3046,30 @@ pmsName.addEventListener('input', checkComplete);
 pmsContact.addEventListener('input', checkComplete);
 pmsEmail.addEventListener('input', checkComplete);
 
+// Tells the customer the next thing the estimate button is waiting for.
+function estimateHint(f) {
+  if (f.manual) return '';
+  if (!f.brand) return 'Pick your brand to start';
+  if (!f.model) return 'Next: pick your model';
+  if (!f.year) return 'Next: pick the year';
+  if (!f.trans) return 'Next: AT or MT?';
+  if (!(parseInt(f.odo) > 0)) return 'Next: enter your odometer reading';
+  const needName = f.name.trim().length < 2;
+  const needNum = f.contact.trim().length < 10;
+  if (needName && needNum) return 'Last step: add your name & number to see your price';
+  if (needName) return 'Last step: add your name to see your price';
+  if (needNum) return 'Last step: add your 11-digit mobile number to see your price';
+  return '';
+}
+
 function checkComplete() {
-  if (submitBtn.dataset.mode === 'manual') return;
+  const hint = document.getElementById('submit-hint');
+  const manual = submitBtn.dataset.mode === 'manual';
+  if (hint) hint.textContent = estimateHint({
+    manual, brand: brandSelect.value, model: modelSelect.value, year: yearSelect.value,
+    trans: transSelect.value, odo: odoSelect.value, name: pmsName.value, contact: pmsContact.value
+  });
+  if (manual) return;
   const hasVehicle = brandSelect.value && modelSelect.value && yearSelect.value && transSelect.value && parseInt(odoSelect.value) > 0;
   const hasContact = pmsName.value.trim().length >= 2 && pmsContact.value.trim().length >= 10;
   submitBtn.disabled = !(hasVehicle && hasContact);
@@ -3069,6 +3171,7 @@ document.getElementById('reset-btn').addEventListener('click', () => {
     coTransSel.disabled = true; coOdoSel.disabled = true;
     coSubmitBtn.disabled = true; coSubmitBtn.dataset.mode = '';
     coName.value = ''; coContact.value = ''; coEmail.value = '';
+    checkCO();
   } else {
     document.getElementById('pms-form').style.display = 'block';
     brandSelect.value = '';
@@ -3079,6 +3182,7 @@ document.getElementById('reset-btn').addEventListener('click', () => {
     transSelect.disabled = true; odoSelect.disabled = true;
     submitBtn.disabled = true;
     pmsName.value = ''; pmsContact.value = ''; pmsEmail.value = '';
+    checkComplete();
   }
 });
 
@@ -3446,7 +3550,13 @@ coOtherOpt.value = '__OTHER__'; coOtherOpt.textContent = 'Other / Not Listed';
 coBrandSel.appendChild(coOtherOpt);
 
 function checkCO() {
-  if (coSubmitBtn.dataset.mode === 'manual') return;
+  const hint = document.getElementById('co-submit-hint');
+  const manual = coSubmitBtn.dataset.mode === 'manual';
+  if (hint) hint.textContent = estimateHint({
+    manual, brand: coBrandSel.value, model: coModelSel.value, year: coYearSel.value,
+    trans: coTransSel.value, odo: coOdoSel.value, name: coName.value, contact: coContact.value
+  });
+  if (manual) return;
   const hasVehicle = coBrandSel.value && coModelSel.value && coYearSel.value && coTransSel.value && parseInt(coOdoSel.value) > 0;
   const hasContact = coName.value.trim().length >= 2 && coContact.value.trim().length >= 10;
   coSubmitBtn.disabled = !(hasVehicle && hasContact);

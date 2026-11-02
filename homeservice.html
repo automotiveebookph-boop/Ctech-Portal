@@ -24,7 +24,7 @@
 <!-- Open Graph -->
 <meta property="og:title" content="Home Service Change Oil &amp; Mobile PMS | C-Tech Automotive" />
 <meta property="og:description" content="We bring the shop to you — PMS &amp; change oil at your home, Mon–Sat 8AM–6PM, in Pulilan, Calumpit, Malolos, Baliuag, Guiguinto &amp; Plaridel. Same transparent pricing." />
-<meta property="og:image" content="https://ctechautomotiveph.com/assets/shop-collage.png" />
+<meta property="og:image" content="https://ctechautomotiveph.com/assets/shop-collage.jpg" />
 <meta property="og:url" content="https://ctechautomotiveph.com/homeservice.html" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="C-Tech Automotive" />
@@ -34,11 +34,11 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Home Service Change Oil &amp; Mobile PMS | C-Tech Automotive" />
 <meta name="twitter:description" content="PMS and change oil at your home, Mon–Sat 8AM–6PM, in Pulilan, Calumpit, Malolos, Baliuag, Guiguinto &amp; Plaridel. Transparent pricing, no surprises." />
-<meta name="twitter:image" content="https://ctechautomotiveph.com/assets/shop-collage.png" />
+<meta name="twitter:image" content="https://ctechautomotiveph.com/assets/shop-collage.jpg" />
 
 <!-- Structured data (Google rich results) -->
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"AutoRepair","name":"C-Tech Automotive","url":"https://ctechautomotiveph.com/homeservice.html","logo":"https://ctechautomotiveph.com/ctech-logo.png","image":"https://ctechautomotiveph.com/assets/shop-collage.png","description":"Home service PMS, change oil, and pre-purchase car buying assistance at the customer's location in Pulilan, Calumpit, Malolos, Baliuag, Guiguinto, and Plaridel, Bulacan.","telephone":"+639981516245","priceRange":"₱₱","address":{"@type":"PostalAddress","streetAddress":"9016 DRT Highway, Sto. Cristo","addressLocality":"Pulilan","addressRegion":"Bulacan","addressCountry":"PH"},"areaServed":[{"@type":"City","name":"Pulilan"},{"@type":"City","name":"Calumpit"},{"@type":"City","name":"Malolos"},{"@type":"City","name":"Baliuag"},{"@type":"City","name":"Guiguinto"}],"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"08:00","closes":"17:00","description":"Shop hours"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"18:00","closes":"21:00","description":"Home Service hours"}],"sameAs":["https://www.facebook.com/cteachautomotive"]}
+{"@context":"https://schema.org","@type":"AutoRepair","name":"C-Tech Automotive","url":"https://ctechautomotiveph.com/homeservice.html","logo":"https://ctechautomotiveph.com/ctech-logo.png","image":"https://ctechautomotiveph.com/assets/shop-collage.jpg","description":"Home service PMS, change oil, and pre-purchase car buying assistance at the customer's location in Pulilan, Calumpit, Malolos, Baliuag, Guiguinto, and Plaridel, Bulacan.","telephone":"+639981516245","priceRange":"₱₱","address":{"@type":"PostalAddress","streetAddress":"9016 DRT Highway, Sto. Cristo","addressLocality":"Pulilan","addressRegion":"Bulacan","addressCountry":"PH"},"areaServed":[{"@type":"City","name":"Pulilan"},{"@type":"City","name":"Calumpit"},{"@type":"City","name":"Malolos"},{"@type":"City","name":"Baliuag"},{"@type":"City","name":"Guiguinto"}],"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"08:00","closes":"17:00","description":"Shop hours"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"18:00","closes":"21:00","description":"Home Service hours"}],"sameAs":["https://www.facebook.com/cteachautomotive"]}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
@@ -51,7 +51,7 @@
 ]}
 </script>
 
-<link rel="icon" type="image/png" href="/ctech-logo.png" />
+<link rel="icon" type="image/png" href="/assets/ctech-logo-256.png" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,6 +125,32 @@
   .nav-cta { font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 9px 16px; border: 1px solid var(--yellow); background: var(--yellow); color: var(--navy); border-radius: 6px; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background 0.2s, transform 0.2s; }
   .nav-cta:hover { background: var(--yellow-bright); transform: translateY(-1px); }
   @media (max-width: 768px) { .nav-links { display: none; } .nav-cta { font-size: 11px; padding: 6px 10px; } }
+  nav { position: relative; }
+  .nav-actions { display: flex; align-items: center; gap: 8px; }
+  .nav-toggle {
+    display: none;
+    width: 40px; height: 40px;
+    align-items: center; justify-content: center;
+    background: transparent; color: var(--cream);
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 6px;
+    font-size: 20px; line-height: 1; cursor: pointer;
+  }
+  @media (max-width: 768px) {
+    nav { padding: 12px 16px; }
+    .logo-img { height: 52px; }
+    .logo-text { font-size: 16px; }
+    .nav-toggle { display: inline-flex; }
+    .nav-links.open {
+      display: flex; flex-direction: column; gap: 0;
+      position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+      background: var(--navy); padding: 4px 16px 12px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 12px 24px rgba(0,0,0,0.3);
+    }
+    .nav-links.open a { padding: 14px 4px; font-size: 16px; opacity: 1; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .nav-links.open a:last-child { border-bottom: none; }
+  }
+  @media (max-width: 380px) { .logo-text small { display: none; } }
 
   /* HERO */
   .hero { background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%); color: var(--cream); padding: 72px 24px 76px; position: relative; overflow: hidden; }
@@ -460,17 +486,37 @@
 
 <nav aria-label="Primary">
   <a class="logo-row" href="/">
-    <img class="logo-img" src="ctech-logo.png" alt="C-Tech Automotive">
+    <img class="logo-img" src="assets/ctech-logo-256.png" width="58" height="72" alt="C-Tech Automotive">
     <div class="logo-text">C-Tech Automotive<small>Cars &amp; Trucks</small></div>
   </a>
-  <div class="nav-links">
+  <div class="nav-links" id="nav-links">
     <a href="services.html">Services</a>
     <a href="homeservice.html" class="active" aria-current="page">Home Service</a>
     <a href="/#how">How It Works</a>
     <a href="#contact">Contact</a>
   </div>
-  <a href="#book" class="nav-cta">Book Home Service</a>
+  <div class="nav-actions">
+    <a href="#book" class="nav-cta">Book Home Service</a>
+    <button type="button" class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">☰</button>
+  </div>
 </nav>
+<script>
+// Mobile menu toggle
+(function () {
+  var btn = document.querySelector('.nav-toggle');
+  var links = document.getElementById('nav-links');
+  if (!btn || !links) return;
+  function setOpen(open) {
+    links.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open);
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    btn.textContent = open ? '✕' : '☰';
+  }
+  btn.addEventListener('click', function () { setOpen(!links.classList.contains('open')); });
+  links.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+})();
+</script>
 
 <!-- HERO -->
 <header class="hero">
@@ -1163,7 +1209,7 @@
     <div class="footer-top">
       <div>
         <div class="footer-brand-row">
-          <img class="logo-img" src="ctech-logo.png" alt="C-Tech Automotive">
+          <img class="logo-img" src="assets/ctech-logo-256.png" width="58" height="72" alt="C-Tech Automotive">
           <span class="brand-name">C-Tech Automotive</span>
         </div>
         <div class="footer-tagline">NEXT-LEVEL AUTOMOTIVE EXCELLENCE</div>
