@@ -32,6 +32,7 @@ import { Route as AdminServiceLogRouteImport } from './routes/admin.service-log'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminWalkinRouteImport } from './routes/admin.walkin'
 import { Route as BillBillIdRouteImport } from './routes/bill.$billId'
+import { Route as InspectionInspectionIdRouteImport } from './routes/inspection.$inspectionId'
 import { Route as MyCarIndexRouteImport } from './routes/my-car.index'
 import { Route as MyCarAppointmentsRouteImport } from './routes/my-car.appointments'
 import { Route as MyCarBookRouteImport } from './routes/my-car.book'
@@ -172,6 +173,11 @@ const AdminWalkinRoute = AdminWalkinRouteImport.update({
 const BillBillIdRoute = BillBillIdRouteImport.update({
   id: '/bill/$billId',
   path: '/bill/$billId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InspectionInspectionIdRoute = InspectionInspectionIdRouteImport.update({
+  id: '/inspection/$inspectionId',
+  path: '/inspection/$inspectionId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyCarIndexRoute = MyCarIndexRouteImport.update({
@@ -334,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/walkin': typeof AdminWalkinRouteWithChildren
   '/bill/$billId': typeof BillBillIdRoute
+  '/inspection/$inspectionId': typeof InspectionInspectionIdRoute
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
   '/my-car/history': typeof MyCarHistoryRoute
@@ -383,6 +390,7 @@ export interface FileRoutesByTo {
   '/admin/service-log': typeof AdminServiceLogRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/bill/$billId': typeof BillBillIdRoute
+  '/inspection/$inspectionId': typeof InspectionInspectionIdRoute
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
   '/my-car/history': typeof MyCarHistoryRoute
@@ -435,6 +443,7 @@ export interface FileRoutesById {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/walkin': typeof AdminWalkinRouteWithChildren
   '/bill/$billId': typeof BillBillIdRoute
+  '/inspection/$inspectionId': typeof InspectionInspectionIdRoute
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
   '/my-car/history': typeof MyCarHistoryRoute
@@ -488,6 +497,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/walkin'
     | '/bill/$billId'
+    | '/inspection/$inspectionId'
     | '/my-car/appointments'
     | '/my-car/book'
     | '/my-car/history'
@@ -537,6 +547,7 @@ export interface FileRouteTypes {
     | '/admin/service-log'
     | '/admin/vehicles'
     | '/bill/$billId'
+    | '/inspection/$inspectionId'
     | '/my-car/appointments'
     | '/my-car/book'
     | '/my-car/history'
@@ -588,6 +599,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/walkin'
     | '/bill/$billId'
+    | '/inspection/$inspectionId'
     | '/my-car/appointments'
     | '/my-car/book'
     | '/my-car/history'
@@ -630,6 +642,7 @@ export interface RootRouteChildren {
   TechRoute: typeof TechRoute
   VehiclesRoute: typeof VehiclesRouteWithChildren
   BillBillIdRoute: typeof BillBillIdRoute
+  InspectionInspectionIdRoute: typeof InspectionInspectionIdRoute
   QuoteQuoteIdRoute: typeof QuoteQuoteIdRoute
 }
 
@@ -794,6 +807,13 @@ declare module '@tanstack/react-router' {
       path: '/bill/$billId'
       fullPath: '/bill/$billId'
       preLoaderRoute: typeof BillBillIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inspection/$inspectionId': {
+      id: '/inspection/$inspectionId'
+      path: '/inspection/$inspectionId'
+      fullPath: '/inspection/$inspectionId'
+      preLoaderRoute: typeof InspectionInspectionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/my-car/': {
@@ -1137,6 +1157,7 @@ const rootRouteChildren: RootRouteChildren = {
   TechRoute: TechRoute,
   VehiclesRoute: VehiclesRouteWithChildren,
   BillBillIdRoute: BillBillIdRoute,
+  InspectionInspectionIdRoute: InspectionInspectionIdRoute,
   QuoteQuoteIdRoute: QuoteQuoteIdRoute,
 }
 export const routeTree = rootRouteImport

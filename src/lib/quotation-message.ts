@@ -92,5 +92,9 @@ export function publicBillUrl(billId: string): string {
   return `${portalOrigin()}/bill/${billId}`;
 }
 
+export function publicInspectionUrl(inspectionId: string): string {
+  return `${portalOrigin()}/inspection/${inspectionId}`;
+}
+
 export const MESSENGER_URL = "https://m.me/cteachautomotive";
 export const META_BUSINESS_SUITE_URL = "https://business.facebook.com/latest/inbox/all";

@@ -5,7 +5,9 @@ import { ArrowLeft, Check, ClipboardCheck, LogOut, MapPin, Minus, Phone, Plus, P
 import { supabaseFleet } from "@/lib/supabase-fleet";
 import { peso } from "@/lib/fleet-utils";
 import { OIL_CHANGE_INCLUSIONS, PMS_INCLUSIONS, parsePackage, type PackageInfo } from "@/lib/packages";
-import { publicBillUrl } from "@/lib/quotation-message";
+import { publicBillUrl, publicInspectionUrl } from "@/lib/quotation-message";
+import { InspectionForm } from "@/components/InspectionForm";
+import { INSPECTION_TEMPLATE_VERSION, counts, inspectionProblem, newInspection, summaryLine, type InspectionState } from "@/lib/inspection";
 import { bluetoothSupported, buildReceipt, connectedPrinterName, forgetPrinter, printBluetooth, rawbtUrl, type ReceiptData } from "@/lib/thermal-print";
 import { ACTIVE_JOB_STATUSES, fmtJobDate, JOB_STATUS_LABEL, JOB_STATUS_STYLE, type TechJob } from "@/lib/tech-jobs";
 
@@ -37,7 +39,7 @@ let lineKey = 1;
 function TechApp() {
   const navigate = useNavigate();
   const [me, setMe] = useState<{ staffId: string | null; name: string; isAdmin: boolean } | null>(null);
-  const [view, setView] = useState<"home" | "job" | "pay" | "done">("home");
+  const [view, setView] = useState<"home" | "job" | "inspect" | "pay" | "done">("home");
   const [bookings, setBookings] = useState<Booking[]>([]);
   // Job orders the office dispatched to this technician (admins see everyone's).
   const [myJobs, setMyJobs] = useState<TechJob[]>([]);
@@ -68,12 +70,15 @@ function TechApp() {
   const [nextDate, setNextDate] = useState("");
   const [findings, setFindings] = useState("");
 
+  // Vehicle Health / Safety Check, required on every job before payment.
+  const [inspection, setInspection] = useState<InspectionState>(newInspection);
+
   // Payment + result
   const [method, setMethod] = useState<"cash" | "gcash" | "later">("cash");
   const [paid, setPaid] = useState("");
   const [gcashRef, setGcashRef] = useState("");
   const [saving, setSaving] = useState(false);
-  const [receipt, setReceipt] = useState<(ReceiptData & { billId: string }) | null>(null);
+  const [receipt, setReceipt] = useState<(ReceiptData & { billId: string; inspectionId?: string }) | null>(null);
   const [printing, setPrinting] = useState(false);
 
   const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
@@ -97,6 +102,7 @@ function TechApp() {
     const nd = new Date(nextDateValue + "T00:00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
     if (jobPkg || km) out.push(`Next ${jobPkg?.type === "Oil Change" ? "oil change" : "PMS"}: ${nextKmValue ? `${nextKmValue.toLocaleString()} km or ` : ""}${nd}, whichever comes first`);
     if (findings.trim()) out.push(`Findings / recommendations: ${findings.trim()}`);
+    if (!inspectionProblem(inspection)) out.push(summaryLine(inspection.results));
     return out.join("\n");
   }
 
@@ -179,6 +185,7 @@ function TechApp() {
     setPlate(""); setKm(""); setLines([]); setOtherName(""); setOtherPrice("");
     setMethod("cash"); setPaid(""); setGcashRef(""); setReceipt(null);
     setUnchecked({}); setOilBrand(""); setNextKm(""); setNextDate(""); setFindings("");
+    setInspection(newInspection());
     setView("job");
     window.scrollTo(0, 0);
   }
@@ -202,6 +209,8 @@ function TechApp() {
   async function finish() {
     if (!client.trim()) { toast.error("Enter the customer's name"); setView("job"); return; }
     if (!lines.length) { toast.error("Add at least one item"); setView("job"); return; }
+    const problem = inspectionProblem(inspection);
+    if (problem) { toast.error(`Health check: ${problem}`); setView("inspect"); return; }
     const amount = method === "later" ? 0 : Number(paid || total);
     const details = detailsText();
     setSaving(true);
@@ -225,6 +234,16 @@ function TechApp() {
         lines.map((l) => ({ bill_id: bill.id, category: l.category, description: l.title, qty: l.qty, unit_price: l.price, service_pricing_id: l.service_pricing_id })),
       );
       if (lErr) throw lErr;
+      const c = counts(inspection.results);
+      const { error: iErr } = await supabaseFleet.from("vehicle_inspections").insert({
+        id: inspection.id, bill_id: bill.id, tech_job_id: currentJob?.id ?? null, home_service_booking_id: bookingId,
+        inspected_by: me?.staffId ?? null, technician_name: me?.name ?? null,
+        client_name: client.trim(), client_contact: phone.trim() || null, vehicle_description: vehicle.trim() || null,
+        plate_number: plate.trim().toUpperCase() || null, odometer_km: km ? Number(km) : null,
+        results: inspection.results, damage: inspection.damage, comments: inspection.comments.trim() || null,
+        ok_count: c.ok, watch_count: c.watch, urgent_count: c.urgent, template_version: INSPECTION_TEMPLATE_VERSION,
+      });
+      if (iErr) toast.error(`Bill saved, but the health check didn't save: ${iErr.message}`);
       if (amount > 0) {
         const { error: pErr } = await supabaseFleet.from("bill_payments").insert({
           bill_id: bill.id, amount, method, reference: method === "gcash" ? gcashRef.trim() || null : null, received_by: me?.staffId ?? null,
@@ -245,7 +264,7 @@ function TechApp() {
         vehicle: vehicle.trim() || null, plate: plate.trim().toUpperCase() || null, odometer: km ? Number(km) : null,
         lines: lines.map((l) => ({ title: l.title, qty: l.qty, amount: l.qty * l.price })), deductions: 0, total, paid: amount,
         method: amount > 0 ? (method === "gcash" ? "GCash" : "Cash") : null, technician: me?.name ?? null, link: publicBillUrl(bill.id),
-        details,
+        details, inspectionId: iErr ? undefined : inspection.id,
       });
       setView("done");
       window.scrollTo(0, 0);
@@ -259,13 +278,14 @@ function TechApp() {
   async function reprint(b: MyBill) {
     const { data: ls } = await supabaseFleet.from("bill_line_items").select("description, qty, unit_price, amount").eq("bill_id", b.id).order("created_at");
     const { data: full } = await supabaseFleet.from("bills").select("client_contact, vehicle_description, plate_number, odometer_km, notes").eq("id", b.id).single();
+    const { data: insp } = await supabaseFleet.from("vehicle_inspections").select("id").eq("bill_id", b.id).maybeSingle();
     const rows = (ls ?? []) as { description: string; qty: number; unit_price: number; amount: number }[];
     setReceipt({
       billId: b.id, billNo: b.bill_no, date: new Date(b.created_at), client: b.client_name ?? "", phone: full?.client_contact, vehicle: full?.vehicle_description,
       plate: full?.plate_number, odometer: full?.odometer_km, lines: rows.filter((r) => r.amount >= 0).map((r) => ({ title: r.description.split("\n")[0], qty: r.qty, amount: Number(r.amount) })),
       deductions: -rows.filter((r) => r.amount < 0).reduce((s, r) => s + Number(r.amount), 0), total: Number(b.total_amount), paid: Number(b.amount_paid),
       method: null, technician: me?.name ?? null, link: publicBillUrl(b.id),
-      details: (full?.notes ?? "").split("\n").slice(1).join("\n"),
+      details: (full?.notes ?? "").split("\n").slice(1).join("\n"), inspectionId: insp?.id,
     });
     setView("done");
   }
@@ -287,7 +307,8 @@ function TechApp() {
 
   function sendLink() {
     if (!receipt?.link) return;
-    const text = `Good day po! 😊 Here's your C-Tech home service bill (${receipt.billNo}): ${receipt.link}\nThank you po! 🙏`;
+    const health = receipt.inspectionId ? `\nVehicle health check report (with photos): ${publicInspectionUrl(receipt.inspectionId)}` : "";
+    const text = `Good day po! 😊 Here's your C-Tech home service bill (${receipt.billNo}): ${receipt.link}${health}\nThank you po! 🙏`;
     if (navigator.share) void navigator.share({ title: "C-Tech bill", text }).catch(() => {});
     else window.location.href = `sms:${receipt.phone ?? ""}?body=${encodeURIComponent(text)}`;
   }
@@ -304,7 +325,7 @@ function TechApp() {
       <header className="sticky top-0 z-20 flex items-center justify-between px-4 py-3 text-white" style={{ backgroundColor: NAVY }}>
         <div className="flex items-center gap-2">
           {view !== "home" ? (
-            <button onClick={() => setView(view === "pay" ? "job" : "home")} className="-ml-2 rounded-lg p-2" aria-label="Back"><ArrowLeft className="h-6 w-6" /></button>
+            <button onClick={() => setView(view === "pay" ? "inspect" : view === "inspect" ? "job" : "home")} className="-ml-2 rounded-lg p-2" aria-label="Back"><ArrowLeft className="h-6 w-6" /></button>
           ) : (
             <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: GOLD }}><Wrench className="h-5 w-5 text-white" /></div>
           )}
@@ -571,12 +592,19 @@ function TechApp() {
         </main>
       )}
 
+      {view === "inspect" && (
+        <main className="p-4">
+          <InspectionForm state={inspection} onChange={setInspection} />
+        </main>
+      )}
+
       {view === "pay" && (
         <main className="space-y-4 p-4">
           <section className="rounded-2xl bg-white p-5 text-center shadow-sm">
             <div className="text-sm font-semibold text-stone-500">{client || "Customer"} · {lines.length} item{lines.length === 1 ? "" : "s"}</div>
             <div className="mt-1 text-4xl font-bold" style={{ color: NAVY }}>{peso(total)}</div>
-            {jobPkg && <div className="mt-2 text-sm text-stone-600">{jobPkg.type} checklist: {checklist.filter((i) => !unchecked[i]).length} of {checklist.length} done</div>}
+            <div className="mt-2 text-sm text-stone-600">{summaryLine(inspection.results)}</div>
+            {jobPkg && <div className="text-sm text-stone-600">{jobPkg.type} checklist: {checklist.filter((i) => !unchecked[i]).length} of {checklist.length} done</div>}
             {nextKmValue && <div className="text-sm text-stone-600">Next due: {nextKmValue.toLocaleString()} km or {new Date(nextDateValue + "T00:00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}</div>}
           </section>
           <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
@@ -616,7 +644,7 @@ function TechApp() {
             <Printer className="h-5 w-5" /> Print with RawBT app
           </a>
           <button onClick={sendLink} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 bg-white py-4 font-semibold" style={{ borderColor: NAVY, color: NAVY }}>
-            <Send className="h-5 w-5" /> Send bill link to customer
+            <Send className="h-5 w-5" /> Send bill{receipt.inspectionId ? " + health check" : ""} link to customer
           </button>
           <div className="grid grid-cols-2 gap-2 pt-2">
             <button onClick={() => startJob(null)} className="rounded-2xl bg-white py-4 font-semibold text-stone-700 shadow-sm">Next job</button>
@@ -625,11 +653,15 @@ function TechApp() {
         </main>
       )}
 
-      {(view === "job" || view === "pay") && (
+      {(view === "job" || view === "inspect" || view === "pay") && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
           {view === "job" ? (
-            <button onClick={() => { if (!lines.length) { toast.error("Add at least one item"); return; } setPaid(""); setView("pay"); window.scrollTo(0, 0); }} className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-lg font-bold text-white" style={{ backgroundColor: NAVY }}>
-              <span>{peso(total)}</span><span>Next: Payment →</span>
+            <button onClick={() => { if (!lines.length) { toast.error("Add at least one item"); return; } setView("inspect"); window.scrollTo(0, 0); }} className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-lg font-bold text-white" style={{ backgroundColor: NAVY }}>
+              <span>{peso(total)}</span><span>Next: Health check →</span>
+            </button>
+          ) : view === "inspect" ? (
+            <button onClick={() => { const p = inspectionProblem(inspection); if (p) { toast.error(p); return; } setPaid(""); setView("pay"); window.scrollTo(0, 0); }} className="flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-4 text-lg font-bold text-white" style={{ backgroundColor: NAVY, opacity: inspectionProblem(inspection) ? 0.6 : 1 }}>
+              <span className="text-left text-sm font-semibold">{inspectionProblem(inspection) ?? summaryLine(inspection.results).replace("Health check: ", "")}</span><span className="shrink-0">Payment →</span>
             </button>
           ) : (
             <button disabled={saving} onClick={() => void finish()} className="w-full rounded-2xl py-4 text-lg font-bold disabled:opacity-50" style={{ backgroundColor: GOLD, color: NAVY }}>
