@@ -21,5 +21,13 @@ export function quoteTotals(lines: MoneyLine[]) {
   );
 }
 
+// A line's sub-items (package inclusions, custom sub-lines) are stored inside
+// its description: first line is the title, each following line is "• item".
+export function splitDescription(description: string): { title: string; subs: string[] } {
+  const [title, ...rest] = description.split("\n");
+  return { title, subs: rest.map((s) => s.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean) };
+}
+export const joinDescription = (title: string, subs: string[]) => [title.trim(), ...subs.map((s) => `• ${s}`)].join("\n");
+
 // Shows a deduction as "−₱500" rather than "₱-500".
 export const pesoSigned = (n: number) => (n < 0 ? `−${peso(-n)}` : peso(Math.abs(n)));

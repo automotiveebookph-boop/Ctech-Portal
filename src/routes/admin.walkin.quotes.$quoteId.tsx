@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { LineDescription } from "@/components/LineDescription";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { MessageCircle, Send } from "lucide-react";
@@ -412,7 +413,7 @@ function LinesTable({ title, lines }: { title: string; lines: QuoteLine[] }) {
       <tbody>
         {lines.length ? lines.map((l) => (
           <tr key={l.id} className={isDeduction(l) ? "text-red-600" : undefined}>
-            <td className="whitespace-pre-line border-b border-stone-100 py-1.5">{l.description}</td>
+            <td className="border-b border-stone-100 py-1.5 align-top"><LineDescription description={l.description} /></td>
             <td className="border-b border-stone-100 py-1.5 text-right font-mono">{l.qty}</td>
             <td className="border-b border-stone-100 py-1.5 text-right font-mono">{pesoSigned(l.unit_price)}</td>
             <td className="border-b border-stone-100 py-1.5 text-right font-mono">{pesoSigned(l.qty * l.unit_price)}</td>

@@ -3,7 +3,7 @@ import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabaseFleet } from "@/lib/supabase-fleet";
 import { peso } from "@/lib/fleet-utils";
-import { isDeduction, pesoSigned, quoteTotals } from "@/lib/quote-lines";
+import { isDeduction, joinDescription, pesoSigned, quoteTotals, splitDescription } from "@/lib/quote-lines";
 import { OIL_CHANGE_INCLUSIONS, PMS_INCLUSIONS, parsePackage, type PackageInfo } from "@/lib/packages";
 
 type CatalogItem = { id: string; category: string; name: string; price: number };
@@ -46,6 +46,34 @@ function listToSentence(items: string[]): string {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
+const DEFAULT_NOTES = "Includes: Free ECU Scan, Safety Inspection.";
+const isPackageLine = (l: { description: string }) => parsePackage(splitDescription(l.description).title) !== null;
+
+// Quotes saved before sub-lines carried the checklist as an "Includes Engine
+// Oil, …, and X." sentence at the start of the notes.
+const OLD_SENTENCE = /^Includes Engine Oil[^.]*\.\s*/;
+const sentenceItems = (notes: string) =>
+  (notes.match(OLD_SENTENCE)?.[0] ?? "").replace(/^Includes /, "").replace(/\.\s*$/, "").split(/, (?:and )?| and /).map((s) => s.trim()).filter(Boolean);
+function cleanNotes(notes: string, type: InclusionType): string {
+  const rest = notes.trim().replace(OLD_SENTENCE, "").trim();
+  // The PMS checklist already lists the free ECU scan and safety inspection.
+  return type === "pms" && rest === DEFAULT_NOTES ? "" : rest;
+}
+
+// Package inclusions print as sub-lines under the PMS / Oil Change line (the
+// way dealership quotes break a package down), not as a sentence in the notes.
+// Opening an older quote moves its sentence into sub-lines.
+function initialInclusions(lines: { description: string }[], notes: string): { type: InclusionType; checked: Record<string, boolean>; notes: string } {
+  const pkgLine = lines.find(isPackageLine);
+  if (!pkgLine) return { type: "custom", checked: {}, notes };
+  const { title, subs } = splitDescription(pkgLine.description);
+  const items = subs.length ? subs : sentenceItems(notes);
+  if (!items.length) return { type: "custom", checked: {}, notes };
+  const type: InclusionType = parsePackage(title)!.type === "PMS" ? "pms" : "oil_change";
+  const list = type === "pms" ? PMS_INCLUSIONS : OIL_CHANGE_INCLUSIONS;
+  return { type, checked: Object.fromEntries(list.map((i) => [i, items.includes(i)])), notes: cleanNotes(notes, type) };
+}
+
 function buildInclusionsNotes(checklist: string[], additional: string): string {
   const sentence = checklist.length ? `Includes ${listToSentence(checklist)}.` : "";
   const extra = additional.trim();
@@ -72,7 +100,7 @@ export function QuoteBuilder({
   initialOdometerKm = "",
   initialValidUntil,
   initialPreparedBy = "",
-  initialNotes = "Includes: Free ECU Scan, Safety Inspection.",
+  initialNotes = DEFAULT_NOTES,
   initialLines = [],
 }: {
   kind?: "quote" | "bill";
@@ -115,15 +143,27 @@ export function QuoteBuilder({
 
   const [validUntil, setValidUntil] = useState(initialValidUntil ?? isoPlusDays(cfg.defaultDays));
   const [preparedBy, setPreparedBy] = useState(initialPreparedBy);
-  const [inclusionType, setInclusionType] = useState<InclusionType>("custom");
-  const [checkedInclusions, setCheckedInclusions] = useState<Record<string, boolean>>({});
-  const [additionalNotes, setAdditionalNotes] = useState(initialNotes);
+  const [startIncl] = useState(() => initialInclusions(initialLines, initialNotes));
+  const [inclusionType, setInclusionType] = useState<InclusionType>(startIncl.type);
+  const [checkedInclusions, setCheckedInclusions] = useState<Record<string, boolean>>(startIncl.checked);
+  const [additionalNotes, setAdditionalNotes] = useState(startIncl.notes);
 
   const activeChecklist = inclusionType === "pms" ? PMS_INCLUSIONS : inclusionType === "oil_change" ? OIL_CHANGE_INCLUSIONS : [];
   const checkedItems = activeChecklist.filter((item) => checkedInclusions[item] ?? true);
 
   const [lines, setLines] = useState<Line[]>(() => initialLines.map((l, i) => ({ ...l, key: i + 1 })));
   const nextKey = useRef(initialLines.length + 1);
+  // What gets saved and shown: the package line carries the ticked checklist as
+  // its sub-lines ("Custom" means no checklist, so its sub-lines are dropped).
+  const pkgKey = lines.find(isPackageLine)?.key ?? null;
+  const shownLines = lines.map((l) =>
+    l.key !== pkgKey ? l : { ...l, description: joinDescription(splitDescription(l.description).title, inclusionType === "custom" ? [] : checkedItems) },
+  );
+  function pickInclusions(t: InclusionType) {
+    setInclusionType(t);
+    setCheckedInclusions({});
+    if (t !== "custom") setAdditionalNotes(cleanNotes(additionalNotes, t));
+  }
   const [customDesc, setCustomDesc] = useState("");
   const [customCat, setCustomCat] = useState<"service" | "part">("service");
   const [customQty, setCustomQty] = useState("1");
@@ -339,10 +379,10 @@ export function QuoteBuilder({
         odometer_km: odometerKm ? Number(odometerKm) : null,
         [cfg.dateField]: validUntil,
         prepared_by: preparedBy || null,
-        notes: buildInclusionsNotes(checkedItems, additionalNotes),
+        notes: pkgKey !== null ? additionalNotes.trim() : buildInclusionsNotes(checkedItems, additionalNotes),
       };
       const lineRows = (id: string) =>
-        lines.map((l) => ({ [cfg.fk]: id, category: l.category, description: l.description, qty: l.qty, unit_price: l.unit_price, service_pricing_id: l.service_pricing_id ?? null }));
+        shownLines.map((l) => ({ [cfg.fk]: id, category: l.category, description: l.description, qty: l.qty, unit_price: l.unit_price, service_pricing_id: l.service_pricing_id ?? null }));
       const goTo = (id: string) =>
         kind === "bill"
           ? navigate({ to: "/admin/walkin/bills/$billId", params: { billId: id } })
@@ -539,6 +579,7 @@ export function QuoteBuilder({
                         onClick={() => {
                           addLine({ category: "service", description: pkgMatch.item.name, qty: 1, unit_price: pkgMatch.item.price, service_pricing_id: pkgMatch.item.id });
                           setLastPkgType(pkgType);
+                          if (pkgKey === null) pickInclusions(pkgType === "PMS" ? "pms" : "oil_change");
                           toast.success(`Added ${pkgType} package ${pkgMatch.pkg.size}`);
                         }}
                         className="rounded-lg px-4 py-1.5 text-xs font-bold"
@@ -553,8 +594,8 @@ export function QuoteBuilder({
                 </div>
               </div>
               {lastPkgType && inclusionType === "custom" && (
-                <button type="button" onClick={() => setInclusionType(lastPkgType === "PMS" ? "pms" : "oil_change")} className="mt-2 text-xs font-semibold text-amber-700 hover:underline">
-                  Print the {lastPkgType} inclusions checklist on the quotation →
+                <button type="button" onClick={() => pickInclusions(lastPkgType === "PMS" ? "pms" : "oil_change")} className="mt-2 text-xs font-semibold text-amber-700 hover:underline">
+                  List the {lastPkgType} inclusions under the package →
                 </button>
               )}
             </div>
@@ -581,7 +622,12 @@ export function QuoteBuilder({
                   {filteredCatalog.map((item) => {
                     const badge = packageBadge(item);
                     return (
-                      <button key={item.id} onClick={() => { addLine({ category: catToLineCategory(item.category), description: item.name, qty: 1, unit_price: item.price, service_pricing_id: item.id }); toast.success(`Added ${item.name}`); }} className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-left hover:border-amber-400" style={{ borderLeft: `3px solid ${badge.color}` }}>
+                      <button key={item.id} onClick={() => {
+                        addLine({ category: catToLineCategory(item.category), description: item.name, qty: 1, unit_price: item.price, service_pricing_id: item.id });
+                        const pkg = parsePackage(item.name);
+                        if (pkg && pkgKey === null) pickInclusions(pkg.type === "PMS" ? "pms" : "oil_change");
+                        toast.success(`Added ${item.name}`);
+                      }} className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-left hover:border-amber-400" style={{ borderLeft: `3px solid ${badge.color}` }}>
                         <div className="min-w-0">
                           <div className="text-xs font-bold uppercase tracking-wide" style={{ color: badge.color }}>{badge.label}</div>
                           <div className="text-sm font-semibold" style={{ color: "#0F1E3A" }}>{item.name}</div>
@@ -636,7 +682,7 @@ export function QuoteBuilder({
                 {INCLUSION_TABS.map((t) => (
                   <button
                     key={t.value}
-                    onClick={() => setInclusionType(t.value)}
+                    onClick={() => pickInclusions(t.value)}
                     className={`rounded-full border px-3 py-1 text-xs font-semibold ${inclusionType === t.value ? "border-transparent text-white" : "border-stone-200 bg-white text-stone-600"}`}
                     style={inclusionType === t.value ? { backgroundColor: "#0F1E3A" } : undefined}
                   >
@@ -662,7 +708,7 @@ export function QuoteBuilder({
               )}
 
               <label className={labelCls}>
-                {inclusionType === "custom" ? "Notes" : "Additional notes (optional, prints below the checklist)"}
+                {inclusionType === "custom" ? "Notes" : pkgKey !== null ? "Additional notes (optional)" : "Additional notes (optional, prints below the checklist)"}
               </label>
               <textarea className={inputCls} rows={3} value={additionalNotes} onChange={(e) => setAdditionalNotes(e.target.value)} />
           </section>
@@ -675,7 +721,7 @@ export function QuoteBuilder({
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {!lines.length && <div className="py-6 text-center text-sm text-stone-500">No items yet — add one on the left.</div>}
-            {lines.map((l) => {
+            {shownLines.map((l) => {
               const ded = isDeduction(l);
               return (
                 <div key={l.key} className={`border-b border-stone-100 py-2 text-sm ${editingKey === l.key ? "-mx-2 rounded bg-amber-50 px-2" : ""}`}>

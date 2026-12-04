@@ -1,4 +1,5 @@
 import { peso } from "@/lib/fleet-utils";
+import { LineDescription } from "@/components/LineDescription";
 import { isDeduction, pesoSigned, quoteTotals } from "@/lib/quote-lines";
 
 export type BillLine = { id: string; category: string; description: string; qty: number; unit_price: number };
@@ -155,8 +156,8 @@ function LinesTable({ title, lines }: { title: string; lines: BillLine[] }) {
         <tbody>
           {lines.length ? lines.map((l) => (
             <tr key={l.id} className={isDeduction(l) ? "text-red-600" : undefined}>
-              <td className="whitespace-pre-line border-b border-stone-100 py-1.5 pr-2">
-                {l.description}
+              <td className="border-b border-stone-100 py-1.5 pr-2 align-top">
+                <LineDescription description={l.description} />
                 <span className="block text-xs text-stone-500 sm:hidden">Qty {l.qty} · {pesoSigned(l.unit_price)} each</span>
               </td>
               <td className="hidden border-b border-stone-100 py-1.5 text-right font-mono sm:table-cell">{l.qty}</td>
