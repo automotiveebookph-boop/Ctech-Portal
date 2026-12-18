@@ -4,6 +4,7 @@ import { Mail, MessageSquare, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabaseFleet } from "@/lib/supabase-fleet";
 import { CHECKIN_DUE_STYLE, STATUS_STYLES, isCheckInDue } from "@/lib/fleet-utils";
+import { RetentionQueue } from "@/components/RetentionQueue";
 
 export const Route = createFileRoute("/admin/walkin/reminders")({
   component: RemindersPage,
@@ -84,7 +85,10 @@ function RemindersPage() {
           .select("*")
           .not("customer_id", "is", null)
           .neq("status", "archived"),
-        supabaseFleet.from("customers").select("id, full_name, phone, email").neq("status", "archived"),
+        supabaseFleet
+          .from("customers")
+          .select("id, full_name, phone, email")
+          .neq("status", "archived"),
       ]);
       // Due if the mileage clock says so, OR the shop's 3-month check-in
       // cadence has elapsed since the last visit — whichever comes first.
@@ -120,7 +124,11 @@ function RemindersPage() {
           (cust?.full_name ?? "").toLowerCase().includes(q)
         );
       })
-      .sort((a, b) => URGENCY[a.service_status] - URGENCY[b.service_status] || a.km_to_next_service - b.km_to_next_service);
+      .sort(
+        (a, b) =>
+          URGENCY[a.service_status] - URGENCY[b.service_status] ||
+          a.km_to_next_service - b.km_to_next_service,
+      );
   }, [vehicles, filter, search, customerById]);
 
   function copyMessage(name: string, v: VSV) {
@@ -135,22 +143,51 @@ function RemindersPage() {
     <>
       <header className="flex flex-col gap-3 border-b border-stone-200 bg-white px-4 py-4 pl-16 sm:flex-row sm:items-center sm:justify-between md:px-8 md:py-6 md:pl-8">
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider md:text-xs" style={{ color: "#C9A227" }}>
+          <div
+            className="text-xs font-bold uppercase tracking-wider md:text-xs"
+            style={{ color: "#C9A227" }}
+          >
             C-Tech Client Dashboard
           </div>
           <h1 className="text-lg font-bold md:text-2xl" style={{ color: "#0F1E3A" }}>
             Service Reminders
           </h1>
-          <p className="mt-0.5 text-sm text-stone-500">Customers due or overdue for their next PMS, or for a 3-month check-in</p>
+          <p className="mt-0.5 text-sm text-stone-500">
+            Customers due or overdue for their next PMS, or for a 3-month check-in
+          </p>
         </div>
       </header>
 
       <main className="p-4 md:p-8">
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Overdue" value={counts.OVERDUE} tone="red" active={filter === "OVERDUE"} onClick={() => setFilter(filter === "OVERDUE" ? "all" : "OVERDUE")} />
-          <StatCard label="Due Now" value={counts["DUE NOW"]} tone="amber" active={filter === "DUE NOW"} onClick={() => setFilter(filter === "DUE NOW" ? "all" : "DUE NOW")} />
-          <StatCard label="Due Soon" value={counts["DUE SOON"]} tone="yellow" active={filter === "DUE SOON"} onClick={() => setFilter(filter === "DUE SOON" ? "all" : "DUE SOON")} />
-          <StatCard label="3-Month Check-In" value={counts.CHECK_IN} tone="sky" active={filter === "CHECK_IN"} onClick={() => setFilter(filter === "CHECK_IN" ? "all" : "CHECK_IN")} />
+          <StatCard
+            label="Overdue"
+            value={counts.OVERDUE}
+            tone="red"
+            active={filter === "OVERDUE"}
+            onClick={() => setFilter(filter === "OVERDUE" ? "all" : "OVERDUE")}
+          />
+          <StatCard
+            label="Due Now"
+            value={counts["DUE NOW"]}
+            tone="amber"
+            active={filter === "DUE NOW"}
+            onClick={() => setFilter(filter === "DUE NOW" ? "all" : "DUE NOW")}
+          />
+          <StatCard
+            label="Due Soon"
+            value={counts["DUE SOON"]}
+            tone="yellow"
+            active={filter === "DUE SOON"}
+            onClick={() => setFilter(filter === "DUE SOON" ? "all" : "DUE SOON")}
+          />
+          <StatCard
+            label="3-Month Check-In"
+            value={counts.CHECK_IN}
+            tone="sky"
+            active={filter === "CHECK_IN"}
+            onClick={() => setFilter(filter === "CHECK_IN" ? "all" : "CHECK_IN")}
+          />
         </div>
 
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -164,7 +201,11 @@ function RemindersPage() {
             />
           </div>
           {filter !== "all" && (
-            <button onClick={() => setFilter("all")} className="text-xs font-semibold hover:underline" style={{ color: "#0F1E3A" }}>
+            <button
+              onClick={() => setFilter("all")}
+              className="text-xs font-semibold hover:underline"
+              style={{ color: "#0F1E3A" }}
+            >
               Clear filter — showing all {vehicles.length} due/overdue
             </button>
           )}
@@ -185,9 +226,17 @@ function RemindersPage() {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {loading ? (
-                  <tr><td colSpan={6} className="px-4 py-10 text-center text-stone-500">Loading…</td></tr>
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-stone-500">
+                      Loading…
+                    </td>
+                  </tr>
                 ) : filtered.length === 0 ? (
-                  <tr><td colSpan={6} className="px-4 py-10 text-center text-stone-500">Nobody's due right now — nice work staying on top of it.</td></tr>
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-stone-500">
+                      Nobody's due right now — nice work staying on top of it.
+                    </td>
+                  </tr>
                 ) : (
                   filtered.map((v) => {
                     const cust = customerById.get(v.customer_id);
@@ -199,30 +248,43 @@ function RemindersPage() {
                     return (
                       <tr key={v.id} className="hover:bg-stone-50">
                         <td className="px-4 py-3">
-                          <div className="font-semibold" style={{ color: "#0F1E3A" }}>{cust?.full_name ?? "—"}</div>
-                          <div className="text-xs text-stone-500">{cust?.phone ?? "no phone on file"}</div>
+                          <div className="font-semibold" style={{ color: "#0F1E3A" }}>
+                            {cust?.full_name ?? "—"}
+                          </div>
+                          <div className="text-xs text-stone-500">
+                            {cust?.phone ?? "no phone on file"}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-semibold">{v.plate_number}</div>
-                          <div className="text-xs text-stone-500">{v.year} {v.make} {v.model}</div>
+                          <div className="text-xs text-stone-500">
+                            {v.year} {v.make} {v.model}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           {checkInOnly ? (
-                            <div className="font-semibold text-sky-700">3+ months since last visit</div>
+                            <div className="font-semibold text-sky-700">
+                              3+ months since last visit
+                            </div>
                           ) : (
-                            <div className={`font-semibold ${overdue ? "text-red-600" : "text-stone-700"}`}>
+                            <div
+                              className={`font-semibold ${overdue ? "text-red-600" : "text-stone-700"}`}
+                            >
                               {overdue
                                 ? `${Math.abs(v.km_to_next_service).toLocaleString()} km overdue`
                                 : `${v.km_to_next_service.toLocaleString()} km left`}
                             </div>
                           )}
                           <div className="text-xs text-stone-500">
-                            {v.current_km.toLocaleString()} / {v.next_service_km.toLocaleString()} km
+                            {v.current_km.toLocaleString()} / {v.next_service_km.toLocaleString()}{" "}
+                            km
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs text-stone-500">{due ?? "—"}</td>
                         <td className="px-4 py-3">
-                          <span className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-bold ${s.bg} ${s.text} ${s.border}`}>
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-bold ${s.bg} ${s.text} ${s.border}`}
+                          >
                             <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
                             {statusLabel}
                           </span>
@@ -276,14 +338,26 @@ function RemindersPage() {
             </table>
           </div>
         </div>
+
+        <RetentionQueue search={search} />
       </main>
     </>
   );
 }
 
 function StatCard({
-  label, value, tone, active, onClick,
-}: { label: string; value: number; tone: "red" | "amber" | "yellow" | "sky"; active: boolean; onClick: () => void }) {
+  label,
+  value,
+  tone,
+  active,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  tone: "red" | "amber" | "yellow" | "sky";
+  active: boolean;
+  onClick: () => void;
+}) {
   const toneMap = {
     red: { bg: "rgba(220,38,38,0.10)", text: "#B91C1C" },
     amber: { bg: "rgba(217,119,6,0.12)", text: "#B45309" },
@@ -295,9 +369,13 @@ function StatCard({
       onClick={onClick}
       className={`rounded-xl border bg-white p-6 text-left transition ${active ? "border-stone-900 ring-1 ring-stone-900" : "border-stone-200 hover:border-stone-300"}`}
     >
-      <div className="mb-1 text-3xl font-bold" style={{ color: toneMap.text }}>{value}</div>
+      <div className="mb-1 text-3xl font-bold" style={{ color: toneMap.text }}>
+        {value}
+      </div>
       <div className="text-sm font-medium text-stone-700">{label}</div>
-      <div className="mt-1 text-xs text-stone-500">{active ? "Click to clear filter" : "Click to filter"}</div>
+      <div className="mt-1 text-xs text-stone-500">
+        {active ? "Click to clear filter" : "Click to filter"}
+      </div>
       <div className="mt-3 h-1.5 w-10 rounded-full" style={{ backgroundColor: toneMap.bg }} />
     </button>
   );
