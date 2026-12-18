@@ -290,3 +290,47 @@ revoke all on function public.floor_customer_note(text, text, text) from public,
 grant execute on function public.get_floor_report(text) to anon, authenticated, service_role;
 grant execute on function public.submit_floor_checkin(text, text, text) to anon, authenticated, service_role;
 grant execute on function public.floor_customer_note(text, text, text) to anon, authenticated, service_role;
+
+-- Team screen: the owner adds a mechanic from the phone.
+-- public.staff already exists and the team page can update an email, but no
+-- insert policy is defined in this repo. Add one for admins only, limited to
+-- shop_role = technician. Add an update policy under a new name when it is
+-- missing, so active/inactive and email edits are allowed without replacing
+-- a policy that is already in production. Do not enable RLS here: turning it
+-- on without the existing select policy would hide the team list.
+
+grant select, insert, update on public.staff to authenticated;
+
+drop policy if exists staff_admin_insert on public.staff;
+create policy staff_admin_insert
+  on public.staff
+  for insert
+  to authenticated
+  with check (
+    shop_role = 'technician'
+    and exists (
+      select 1 from public.user_roles ur
+      where ur.user_id = (select auth.uid())
+        and ur.role = 'admin'
+    )
+  );
+
+drop policy if exists staff_admin_update on public.staff;
+create policy staff_admin_update
+  on public.staff
+  for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.user_roles ur
+      where ur.user_id = (select auth.uid())
+        and ur.role = 'admin'
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.user_roles ur
+      where ur.user_id = (select auth.uid())
+        and ur.role = 'admin'
+    )
+  );
