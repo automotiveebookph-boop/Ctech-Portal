@@ -195,3 +195,13 @@ curl -X POST http://localhost:3000/api/chat \
 A qualified chat (name + phone or email + vehicle or service, or a booking/callback request with a phone or email) is stored in `chat_leads`. If they named a future date, a pending appointment is created too. The shop is pinged on Telegram, not Messenger.
 
 Edit shop facts in `src/lib/ctech-knowledge.ts`. The assistant must not invent a final repair price. The only fixed amount it may state is the ₱1,000 GCash home-service reservation.
+
+---
+
+## 10. Shop floor (60-second release)
+
+Apply `supabase/migrations/20261218120000_floor_jobs.sql` on project `azcrctokesvpwxdptatl` after the retention migration. Staff open **Shop Floor** (`/floor`) from the walk-in sidebar, the overview, or the technician app.
+
+Releasing a car writes `floor_jobs`, a `service_history` row (which queues the usual retention reminders), then moves the `pms_due` row to the 3-month, 6-month, or custom date picked on screen 3. The customer report is `/inspect/<token>`. The same-day check-in is `/checkin/<token>`. Draft Facebook and Google posts live in **Post Queue** (`/floor/content`) and are never auto-published.
+
+Without the migration, the same phone can still finish the flow in preview mode (report, check-in, and drafts stay in that browser). AI scan, voice transcription, live SMS, and the owner Telegram ping stay off until their keys are set. See `.env.example` for `LLM_API_KEY`, `SMS_PROVIDER`, Semaphore or PhilSMS, and `CTECH_BOOKING_URL`.

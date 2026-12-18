@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Check, ClipboardCheck, LogOut, MapPin, Minus, Phone, Plus, Printer, Send, Trash2, Wrench } from "lucide-react";
@@ -321,6 +321,9 @@ function TechApp() {
           <button onClick={() => startJob(null)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-5 text-lg font-bold shadow" style={{ backgroundColor: GOLD, color: NAVY }}>
             <Plus className="h-6 w-6" /> Start new job
           </button>
+          <Link to="/floor" className="flex w-full items-center justify-center rounded-2xl border-2 bg-white py-4 text-base font-bold" style={{ borderColor: NAVY, color: NAVY }}>
+            Shop floor check-in
+          </Link>
 
           <section>
             <h2 className="mb-2 font-bold" style={{ color: NAVY }}>{me.isAdmin ? "All active job orders" : "My jobs"} ({myJobs.length})</h2>

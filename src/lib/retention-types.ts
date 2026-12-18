@@ -14,6 +14,12 @@ export type RetentionPayload = {
   service_performed?: string | null;
   odometer_km?: number | null;
   job_order_number?: string | null;
+  pms_months?: number | null;
+  next_pms_date?: string | null;
+  booking_url?: string | null;
+  taglish?: boolean | null;
+  source?: string | null;
+  pms_sms_sent?: boolean | null;
 };
 
 export const REMINDER_LABEL: Record<ReminderType, string> = {

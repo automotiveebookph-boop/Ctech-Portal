@@ -1,7 +1,9 @@
 import type { ReminderType, RetentionPayload } from "@/lib/retention-types";
 import { BUSINESS } from "@/lib/business";
+import { DEFAULT_BOOKING_URL, buildPmsReminder } from "@/lib/floor";
 import { getFleetAdmin } from "@/server/fleet-admin.server";
 import { escapeHtml, resendConfigured, reviewUrl, sendCustomerEmail } from "@/server/email.server";
+import { sendShopSms, smsConfigured } from "@/server/sms.server";
 import { sendTelegram, telegramConfigured } from "@/server/telegram.server";
 
 type QueueRow = {
@@ -241,13 +243,58 @@ async function sendReview(row: QueueRow, contact: Contact, url: string): Promise
   await mark(row.id, { status: "sent", sent_at: new Date().toISOString(), last_error: null });
 }
 
+function bookingLink(payload: RetentionPayload): string {
+  const fromPayload = text(payload.booking_url);
+  if (/^https?:\/\//i.test(fromPayload)) return fromPayload;
+  const fromEnv = process.env.CTECH_BOOKING_URL?.trim() || "";
+  if (/^https?:\/\//i.test(fromEnv)) return fromEnv;
+  return DEFAULT_BOOKING_URL;
+}
+
+function isFloorPms(payload: RetentionPayload): boolean {
+  return payload.taglish === true || payload.source === "floor";
+}
+
+async function sendPmsSmsOnce(
+  row: QueueRow,
+  contact: Contact,
+  payload: RetentionPayload,
+): Promise<void> {
+  if (!isFloorPms(payload) || payload.pms_sms_sent || !smsConfigured() || !contact.phone) return;
+  const copy = buildPmsReminder({
+    firstName: contact.name.split(" ")[0] || "",
+    vehicle: contact.vehicle,
+    nextDate: text(payload.next_pms_date) || null,
+    months: typeof payload.pms_months === "number" ? payload.pms_months : null,
+    bookingUrl: bookingLink(payload),
+    phones: BUSINESS.phones,
+  });
+  const sms = await sendShopSms(contact.phone, copy.sms);
+  if (!sms.sent) return;
+  const next = { ...payload, pms_sms_sent: true };
+  await getFleetAdmin()
+    .from("retention_queue")
+    .update({ payload: next })
+    .eq("id", row.id)
+    .eq("status", "queued");
+}
+
 async function sendPms(row: QueueRow, contact: Contact): Promise<void> {
   if (!telegramConfigured()) {
     throw new Error("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set. PMS alert was not sent.");
   }
+  const payload = payloadOf(row);
+  const floor = isFloorPms(payload);
+  const when = floor
+    ? `Interval chosen on the shop floor: ${
+        typeof payload.pms_months === "number" ? `${payload.pms_months} months` : "custom date"
+      }${text(payload.next_pms_date) ? ` · due ${text(payload.next_pms_date)}` : ""}.`
+    : "Scheduled follow-up: 6 months or 5,000 km after the completed job.";
   const kmLine = contact.targetKm
     ? `Next PMS target: about ${contact.targetKm.toLocaleString("en-PH")} km (5,000 km after the last reading${contact.odometer ? ` of ${contact.odometer.toLocaleString("en-PH")} km` : ""}).`
-    : "Odometer was not recorded, so follow up on the 6-month mark.";
+    : floor
+      ? "Odometer was not recorded on the shop floor, so this follow-up uses the date the shop picked."
+      : "Odometer was not recorded, so follow up on the 6-month mark.";
   const emailLine = EMAIL_RE.test(contact.email)
     ? `Customer email: ${contact.email}`
     : "No customer email on file — please call.";
@@ -264,7 +311,8 @@ async function sendPms(row: QueueRow, contact: Contact): Promise<void> {
         ? `Last service: ${contact.serviceDate}${contact.service ? ` · ${contact.service}` : ""}`
         : "",
       kmLine,
-      "Scheduled follow-up: 6 months or 5,000 km after the completed job.",
+      when,
+      floor ? `Booking link in the customer message: ${bookingLink(payload)}` : "",
       "",
       "Please follow up. This alert is Telegram only.",
     ]
@@ -272,10 +320,36 @@ async function sendPms(row: QueueRow, contact: Contact): Promise<void> {
       .join("\n"),
   );
 
+  await sendPmsSmsOnce(row, contact, payload);
+
   let emailNote: string | null = null;
   if (EMAIL_RE.test(contact.email)) {
     if (!resendConfigured()) {
       emailNote = "Telegram sent. RESEND_API_KEY is not set, so the customer email was not sent.";
+    } else if (floor) {
+      const copy = buildPmsReminder({
+        firstName: contact.name.split(" ")[0] || "po",
+        vehicle: contact.vehicle,
+        nextDate: text(payload.next_pms_date) || null,
+        months: typeof payload.pms_months === "number" ? payload.pms_months : null,
+        bookingUrl: bookingLink(payload),
+        phones: BUSINESS.phones,
+      });
+      try {
+        await sendCustomerEmail({
+          to: contact.email,
+          subject: copy.subject,
+          heading: "Oras na para sa susunod na PMS",
+          paragraphs: copy.paragraphs.map((paragraph) => escapeHtml(paragraph)),
+          idempotencyKey: `retention-${row.id}-pms-due`,
+        });
+      } catch (err) {
+        emailNote =
+          `Telegram sent. Customer email failed: ${err instanceof Error ? err.message : String(err)}`.slice(
+            0,
+            500,
+          );
+      }
     } else {
       const first = contact.name.split(" ")[0] || "there";
       const due = contact.targetKm
