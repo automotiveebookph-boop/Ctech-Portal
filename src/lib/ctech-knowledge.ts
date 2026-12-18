@@ -67,7 +67,7 @@ export function renderKnowledgeBase(): string {
     `- Reservation: ${k.homeService.reservation}.`,
     `- ${k.homeService.note}`,
     "",
-    "After a completed job the shop follows up with a Google review request the next day, and a PMS reminder at about 6 months or 5,000 km.",
+    "After a completed job the shop follows up with a Google review request the next day, and a PMS reminder at about 6 months or 5,000 km. A shop-floor release can set that PMS reminder to 3 months, 6 months, or a custom date instead.",
   ].join("\n");
 }
 
