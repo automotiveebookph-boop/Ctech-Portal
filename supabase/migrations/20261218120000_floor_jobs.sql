@@ -3,8 +3,10 @@
 --
 -- Public pages read and write only through the security-definer functions
 -- below. Staff use the tables directly. Scan photos (job order / plate)
--- are not stored; repair photos are, and the public report omits kind=scan
--- if one is ever saved.
+-- are not stored. inspection jsonb items are
+-- { key, group, label, status: good|watch|urgent|na, note, photo }.
+-- photo is { id, dataUrl, kind: repair } and is required when status is urgent.
+-- photos jsonb holds up to three extra repair shots. The public report omits kind=scan.
 
 create or replace function public.ctech_set_updated_at()
 returns trigger

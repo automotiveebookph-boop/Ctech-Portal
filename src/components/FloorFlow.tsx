@@ -7,11 +7,16 @@ import { supabaseFleet } from "@/lib/supabase-fleet";
 import {
   addMonthsIso,
   checkinPath,
+  checklistGroups,
   defaultInspection,
   formatDatePh,
   manilaToday,
   newId,
+  normalizeInspection,
   reportPath,
+  repairShots,
+  sectionBadge,
+  urgentMissingPhoto,
   type FloorPhoto,
   type FloorRecord,
   type InspectionItem,
@@ -20,6 +25,7 @@ import {
 import { applyPolish, floorApi, markSms, releaseFloorJob } from "@/lib/floor-db";
 
 const DRAFT_KEY = "ctech-floor-draft-v1";
+const PHOTO_KEY = "ctech-floor-item-photos-v1";
 const field =
   "w-full rounded-2xl border-2 border-stone-300 bg-white px-4 py-3 text-base text-stone-900 outline-none focus:border-[#0F1E3A]";
 
@@ -35,6 +41,8 @@ type Draft = {
   customOn: boolean;
   customLabel: string;
   customStatus: InspectionStatus;
+  customNote: string;
+  customPhoto: FloorPhoto | null;
   fixNote: string;
   photos: FloorPhoto[];
   pmsChoice: Choice;
@@ -58,11 +66,23 @@ function blankDraft(): Draft {
     customOn: false,
     customLabel: "",
     customStatus: "watch",
+    customNote: "",
+    customPhoto: null,
     fixNote: "",
     photos: [],
     pmsChoice: "6",
     customDate: addMonthsIso(today, 4),
   };
+}
+
+function readPhotoMap(): Record<string, string> {
+  if (typeof sessionStorage === "undefined") return {};
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(PHOTO_KEY) || "{}") as Record<string, string>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
 function loadDraft(): Draft {
@@ -72,10 +92,24 @@ function loadDraft(): Draft {
     const raw = sessionStorage.getItem(DRAFT_KEY);
     if (!raw) return base;
     const saved = JSON.parse(raw) as Partial<Draft>;
+    const photoMap = readPhotoMap();
+    const items = normalizeInspection(saved.items).map((item) => {
+      const dataUrl = photoMap[item.key];
+      if (!dataUrl || (item.status !== "watch" && item.status !== "urgent")) return item;
+      return {
+        ...item,
+        photo: { id: item.photo?.id || item.key, dataUrl, kind: "repair" as const },
+      };
+    });
+    const customUrl = photoMap.custom;
     return {
       ...base,
       ...saved,
-      items: Array.isArray(saved.items) && saved.items.length ? saved.items : base.items,
+      items,
+      customPhoto:
+        customUrl && (saved.customStatus === "watch" || saved.customStatus === "urgent")
+          ? { id: "custom", dataUrl: customUrl, kind: "repair" }
+          : null,
       photos: [],
       step: saved.step === 2 || saved.step === 3 ? saved.step : 1,
     };
@@ -192,11 +226,25 @@ export function FloorFlow() {
   const [voiceTarget, setVoiceTarget] = useState<"concern" | "fix">("concern");
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<FloorRecord | null>(null);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const open: Record<string, boolean> = {};
+    for (const item of loadDraft().items) {
+      if (item.status === "watch" || item.status === "urgent") open[item.group] = true;
+    }
+    return open;
+  });
 
   useEffect(() => {
     if (result) return;
-    const { photos: _photos, ...rest } = draft;
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(rest));
+    const { photos: _photos, customPhoto: _customPhoto, ...rest } = draft;
+    const slimItems = rest.items.map((item) => ({ ...item, photo: null }));
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...rest, items: slimItems }));
+    const photoMap: Record<string, string> = {};
+    for (const item of draft.items) {
+      if (item.photo?.dataUrl) photoMap[item.key] = item.photo.dataUrl;
+    }
+    if (draft.customPhoto?.dataUrl) photoMap.custom = draft.customPhoto.dataUrl;
+    sessionStorage.setItem(PHOTO_KEY, JSON.stringify(photoMap));
   }, [draft, result]);
 
   useEffect(() => {
@@ -223,8 +271,41 @@ export function FloorFlow() {
   function setStatus(key: string, status: InspectionStatus) {
     setDraft((current) => ({
       ...current,
-      items: current.items.map((item) => (item.key === key ? { ...item, status } : item)),
+      items: current.items.map((item) => {
+        if (item.key !== key) return item;
+        const keep = status === "watch" || status === "urgent";
+        return { ...item, status, note: keep ? item.note : "", photo: keep ? item.photo : null };
+      }),
     }));
+    if (status === "watch" || status === "urgent") {
+      const group = draft.items.find((item) => item.key === key)?.group;
+      if (group) setOpenGroups((current) => ({ ...current, [group]: true }));
+    }
+  }
+
+  function setItemNote(key: string, note: string) {
+    setDraft((current) => ({
+      ...current,
+      items: current.items.map((item) => (item.key === key ? { ...item, note } : item)),
+    }));
+  }
+
+  async function setItemPhoto(key: string, file: File | undefined) {
+    if (!file) return;
+    try {
+      const dataUrl = await compressImage(file);
+      if (dataUrl.length > 250000) {
+        toast.message("That photo is too big. Try again, closer to the part.");
+        return;
+      }
+      const photo: FloorPhoto = { id: newId(), dataUrl, kind: "repair" };
+      setDraft((current) => ({
+        ...current,
+        items: current.items.map((item) => (item.key === key ? { ...item, photo } : item)),
+      }));
+    } catch {
+      toast.message("Couldn't use that photo.");
+    }
   }
 
   async function onScan(file: File | undefined) {
@@ -343,10 +424,14 @@ export function FloorFlow() {
   function itemsForSave(): InspectionItem[] {
     const core = draft.items.filter((item) => !item.custom && item.key !== "custom");
     if (draft.customOn && draft.customLabel.trim()) {
+      const keep = draft.customStatus === "watch" || draft.customStatus === "urgent";
       core.push({
         key: "custom",
+        group: "custom",
         label: draft.customLabel.trim(),
         status: draft.customStatus,
+        note: keep ? draft.customNote : "",
+        photo: keep ? draft.customPhoto : null,
         custom: true,
       });
     }
@@ -366,7 +451,19 @@ export function FloorFlow() {
       patch({ step: 2, plate: draft.plate.trim().toUpperCase() });
       return;
     }
-    if (draft.step === 2) patch({ step: 3 });
+    if (draft.step === 2) {
+      const missing = urgentMissingPhoto(itemsForSave());
+      if (missing.length) {
+        setOpenGroups((current) => {
+          const next = { ...current };
+          for (const item of missing) next[item.group] = true;
+          return next;
+        });
+        toast.error(`Photo required for Urgent: ${missing.map((item) => item.label).join(", ")}`);
+        return;
+      }
+      patch({ step: 3 });
+    }
   }
 
   async function complete() {
@@ -399,6 +496,7 @@ export function FloorFlow() {
       });
       setResult(record);
       sessionStorage.removeItem(DRAFT_KEY);
+      sessionStorage.removeItem(PHOTO_KEY);
       void finishOutputs(record);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't finish this car.");
@@ -473,6 +571,7 @@ export function FloorFlow() {
     setResult(null);
     setDraft(blankDraft());
     sessionStorage.removeItem(DRAFT_KEY);
+    sessionStorage.removeItem(PHOTO_KEY);
   }
 
   if (result) return <Done record={result} onNext={reset} />;
@@ -608,63 +707,108 @@ export function FloorFlow() {
       {draft.step === 2 && (
         <div className="space-y-3">
           <p className="text-sm text-stone-600">
-            Everything starts on Good. Tap only what needs attention.
+            Official multi-point inspection. Everything starts on Good. Open a section only when
+            something needs Watch, Urgent, or N/A.
           </p>
-          {draft.items.map((item) => (
-            <div key={item.key} className="rounded-2xl bg-white p-3 shadow-sm">
-              <div className="mb-2 font-bold text-[#0F1E3A]">{item.label}</div>
-              <div className="flex gap-2">
-                <Pill
-                  tone="good"
-                  active={item.status === "good"}
-                  onClick={() => setStatus(item.key, "good")}
+          {checklistGroups(draft.items).map((group) => {
+            const open = openGroups[group.id] === true;
+            const badge = sectionBadge(group.items);
+            const flagged = badge !== "All Good" && badge !== "N/A";
+            return (
+              <section key={group.id} className="overflow-hidden rounded-2xl bg-white shadow-sm">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpenGroups((current) => ({ ...current, [group.id]: !open }))}
+                  className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left"
                 >
-                  Good
-                </Pill>
-                <Pill
-                  tone="watch"
-                  active={item.status === "watch"}
-                  onClick={() => setStatus(item.key, "watch")}
-                >
-                  Watch
-                </Pill>
-                <Pill
-                  tone="urgent"
-                  active={item.status === "urgent"}
-                  onClick={() => setStatus(item.key, "urgent")}
-                >
-                  Urgent
-                </Pill>
-              </div>
-            </div>
-          ))}
+                  <span className="font-bold text-[#0F1E3A]">{group.label}</span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${flagged ? "bg-amber-100 text-amber-950" : "bg-emerald-50 text-emerald-800"}`}
+                  >
+                    {badge}
+                  </span>
+                </button>
+                {open && (
+                  <div className="space-y-3 border-t border-stone-100 px-3 py-3">
+                    {group.items.map((item) => (
+                      <InspectionRow
+                        key={item.key}
+                        item={item}
+                        onStatus={(status) => setStatus(item.key, status)}
+                        onNote={(note) => setItemNote(item.key, note)}
+                        onPhoto={(file) => void setItemPhoto(item.key, file)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
           <button
             type="button"
             onClick={() => patch({ customOn: !draft.customOn })}
             className="min-h-12 w-full rounded-2xl border-2 border-dashed border-stone-300 bg-white text-sm font-bold text-[#0F1E3A]"
           >
-            {draft.customOn ? "Remove custom item" : "Add a custom item"}
+            {draft.customOn ? "Remove custom finding" : "Add a custom finding"}
           </button>
           {draft.customOn && (
             <div className="rounded-2xl bg-white p-3 shadow-sm">
               <input
                 className={field}
                 value={draft.customLabel}
-                placeholder="Item name"
+                placeholder="Finding name"
                 onChange={(e) => patch({ customLabel: e.target.value })}
               />
-              <div className="mt-2 flex gap-2">
-                {(["good", "watch", "urgent"] as InspectionStatus[]).map((status) => (
+              <div className="mt-2 flex gap-1">
+                {(["good", "watch", "urgent", "na"] as InspectionStatus[]).map((status) => (
                   <Pill
                     key={status}
                     tone={status}
                     active={draft.customStatus === status}
-                    onClick={() => patch({ customStatus: status })}
+                    onClick={() =>
+                      patch({
+                        customStatus: status,
+                        customNote:
+                          status === "watch" || status === "urgent" ? draft.customNote : "",
+                        customPhoto:
+                          status === "watch" || status === "urgent" ? draft.customPhoto : null,
+                      })
+                    }
                   >
-                    {status === "good" ? "Good" : status === "watch" ? "Watch" : "Urgent"}
+                    {status === "good"
+                      ? "Good"
+                      : status === "watch"
+                        ? "Watch"
+                        : status === "urgent"
+                          ? "Urgent"
+                          : "N/A"}
                   </Pill>
                 ))}
               </div>
+              {(draft.customStatus === "watch" || draft.customStatus === "urgent") && (
+                <>
+                  <input
+                    className={`${field} mt-2`}
+                    value={draft.customNote}
+                    placeholder="Short note, optional"
+                    onChange={(e) => patch({ customNote: e.target.value })}
+                  />
+                  <ItemPhoto
+                    status={draft.customStatus}
+                    photo={draft.customPhoto}
+                    onPhoto={async (file) => {
+                      if (!file) return;
+                      try {
+                        const dataUrl = await compressImage(file);
+                        patch({ customPhoto: { id: newId(), dataUrl, kind: "repair" } });
+                      } catch {
+                        toast.message("Couldn't use that photo.");
+                      }
+                    }}
+                  />
+                </>
+              )}
             </div>
           )}
           <label className="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-stone-300 bg-white text-base font-bold text-[#0F1E3A]">
@@ -795,6 +939,95 @@ export function FloorFlow() {
   );
 }
 
+function InspectionRow({
+  item,
+  onStatus,
+  onNote,
+  onPhoto,
+}: {
+  item: InspectionItem;
+  onStatus: (status: InspectionStatus) => void;
+  onNote: (note: string) => void;
+  onPhoto: (file: File | undefined) => void;
+}) {
+  const flagged = item.status === "watch" || item.status === "urgent";
+  const needsPhoto = item.status === "urgent" && !item.photo?.dataUrl;
+  return (
+    <div className={`rounded-xl p-2 ${needsPhoto ? "bg-red-50" : ""}`}>
+      <div className="mb-2 text-sm font-semibold text-[#0F1E3A]">{item.label}</div>
+      <div className="flex gap-1">
+        {(["good", "watch", "urgent", "na"] as InspectionStatus[]).map((status) => (
+          <Pill
+            key={status}
+            tone={status}
+            active={item.status === status}
+            onClick={() => onStatus(status)}
+          >
+            {status === "good"
+              ? "Good"
+              : status === "watch"
+                ? "Watch"
+                : status === "urgent"
+                  ? "Urgent"
+                  : "N/A"}
+          </Pill>
+        ))}
+      </div>
+      {flagged && (
+        <>
+          <input
+            className={`${field} mt-2`}
+            value={item.note || ""}
+            placeholder="What's worn or needed (optional)"
+            onChange={(event) => onNote(event.target.value)}
+          />
+          <ItemPhoto status={item.status} photo={item.photo} onPhoto={onPhoto} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function ItemPhoto({
+  status,
+  photo,
+  onPhoto,
+}: {
+  status: InspectionStatus;
+  photo?: FloorPhoto | null;
+  onPhoto: (file: File | undefined) => void;
+}) {
+  const required = status === "urgent";
+  const missing = required && !photo?.dataUrl;
+  return (
+    <div className="mt-2">
+      <label
+        className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 text-sm font-bold ${missing ? "border-red-400 text-red-800" : "border-stone-300 text-[#0F1E3A]"}`}
+      >
+        <Camera className="h-4 w-4" />
+        {photo?.dataUrl
+          ? "Retake photo"
+          : required
+            ? "Photo required for Urgent"
+            : "Optional photo"}
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          onChange={(event) => {
+            onPhoto(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+      </label>
+      {photo?.dataUrl && (
+        <img src={photo.dataUrl} alt="" className="mt-2 h-20 w-20 rounded-lg object-cover" />
+      )}
+    </div>
+  );
+}
+
 function Pill({
   tone,
   active,
@@ -811,19 +1044,23 @@ function Pill({
       ? "border-emerald-200 text-emerald-800"
       : tone === "watch"
         ? "border-amber-200 text-amber-800"
-        : "border-red-200 text-red-800";
+        : tone === "na"
+          ? "border-stone-200 text-stone-600"
+          : "border-red-200 text-red-800";
   const on =
     tone === "good"
       ? "border-emerald-600 bg-emerald-600 text-white"
       : tone === "watch"
         ? "border-amber-500 bg-amber-500 text-white"
-        : "border-red-600 bg-red-600 text-white";
+        : tone === "na"
+          ? "border-stone-500 bg-stone-500 text-white"
+          : "border-red-600 bg-red-600 text-white";
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`min-h-12 flex-1 rounded-xl border-2 text-sm font-bold ${active ? on : `bg-white ${idle}`}`}
+      className={`min-h-11 flex-1 rounded-xl border-2 px-1 text-xs font-bold ${active ? on : `bg-white ${idle}`}`}
     >
       {children}
     </button>
@@ -879,6 +1116,18 @@ function Done({ record, onNext }: { record: FloorRecord; onNext: () => void }) {
         </div>
       </Output>
       <Output n={3} title="Posts — approve before anything goes out">
+        {repairShots(record.inspection, record.photos).length > 0 && (
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {repairShots(record.inspection, record.photos).map((shot) => (
+              <img
+                key={shot.id}
+                src={shot.dataUrl}
+                alt={shot.label}
+                className="aspect-square w-full rounded-lg object-cover"
+              />
+            ))}
+          </div>
+        )}
         {record.posts.map((post) => (
           <div key={post.channel} className="mt-2">
             <div className="text-xs font-bold uppercase text-stone-500">{post.channel}</div>

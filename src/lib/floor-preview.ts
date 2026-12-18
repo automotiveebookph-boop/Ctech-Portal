@@ -20,7 +20,16 @@ function writeAll(jobs: Record<string, FloorRecord>): void {
     .slice(0, 8);
   const slim = (dropPhotos: boolean): Record<string, FloorRecord> =>
     Object.fromEntries(
-      list.map((job) => [job.publicToken, dropPhotos ? { ...job, photos: [] } : job]),
+      list.map((job) => [
+        job.publicToken,
+        dropPhotos
+          ? {
+              ...job,
+              photos: [],
+              inspection: job.inspection.map((item) => ({ ...item, photo: null })),
+            }
+          : job,
+      ]),
     );
   try {
     localStorage.setItem(KEY, JSON.stringify(slim(false)));

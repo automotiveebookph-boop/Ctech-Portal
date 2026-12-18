@@ -1,19 +1,28 @@
 import { BUSINESS } from "@/lib/business";
 import { firstName } from "@/lib/quotation-message";
 
-export type InspectionStatus = "good" | "watch" | "urgent";
-
-export type InspectionItem = {
-  key: string;
-  label: string;
-  status: InspectionStatus;
-  custom?: boolean;
-};
+export type InspectionStatus = "good" | "watch" | "urgent" | "na";
 
 export type FloorPhoto = {
   id: string;
   dataUrl: string;
   kind: "repair";
+};
+
+export type InspectionItem = {
+  key: string;
+  group: string;
+  label: string;
+  status: InspectionStatus;
+  note?: string;
+  photo?: FloorPhoto | null;
+  custom?: boolean;
+};
+
+export type RepairShot = {
+  id: string;
+  dataUrl: string;
+  label: string;
 };
 
 export type ContentChannel = "facebook" | "google";
@@ -84,57 +93,198 @@ export type PublicReport = {
   source: "database" | "preview";
 };
 
-export const CORE_ITEMS: Array<{ key: string; label: string }> = [
-  { key: "oil", label: "Oil & Fluids" },
-  { key: "brakes", label: "Brakes" },
-  { key: "tires", label: "Tires" },
-  { key: "underchassis", label: "Underchassis" },
-  { key: "battery", label: "Battery" },
-  { key: "ac", label: "A/C" },
+export const INSPECTION_GROUPS: Array<{
+  id: string;
+  label: string;
+  items: Array<{ key: string; label: string }>;
+}> = [
+  {
+    id: "engine",
+    label: "Engine Bay & Fluids",
+    items: [
+      { key: "engine_oil", label: "Engine Oil (level & condition)" },
+      { key: "coolant", label: "Coolant Level & Hoses" },
+      { key: "brake_fluid", label: "Brake Fluid" },
+      { key: "atf", label: "ATF / CVT / Power Steering Fluid" },
+      { key: "belts", label: "Drive Belts & Pulleys" },
+      { key: "engine_filter", label: "Engine Air Filter" },
+      { key: "cabin_filter", label: "Cabin Air Filter" },
+      { key: "battery", label: "Battery & Terminals" },
+      { key: "engine_leaks", label: "Engine Leaks & Mounts" },
+    ],
+  },
+  {
+    id: "brakes",
+    label: "Brakes & Tires",
+    items: [
+      { key: "front_brakes", label: "Front Brake Pads & Rotors" },
+      { key: "rear_brakes", label: "Rear Brake Pads / Shoes & Drums" },
+      { key: "brake_lines", label: "Brake Lines & Calipers" },
+      { key: "front_tires", label: "Front Tires (tread & pressure)" },
+      { key: "rear_tires", label: "Rear Tires (tread & pressure)" },
+      { key: "spare_tire", label: "Spare Tire & Wear Pattern" },
+    ],
+  },
+  {
+    id: "under",
+    label: "Underchassis & Suspension",
+    items: [
+      { key: "shocks", label: "Shock Absorbers / Struts" },
+      { key: "ball_joints", label: "Ball Joints & Control Arms" },
+      { key: "tie_rods", label: "Tie Rods & Rack Ends" },
+      { key: "stabilizer", label: "Stabilizer Links & Bushings" },
+      { key: "cv_boots", label: "CV Boots & Drive Shafts" },
+      { key: "exhaust", label: "Exhaust & Underbody Leaks" },
+    ],
+  },
+  {
+    id: "electrical",
+    label: "Electrical, Lights & A/C",
+    items: [
+      { key: "lights", label: "Exterior Lights (headlights, tail, brake, signals)" },
+      { key: "wipers", label: "Wipers & Washer Fluid" },
+      { key: "horn_obd", label: "Horn & Dashboard Warning Lights / OBD Scan" },
+      { key: "ac", label: "A/C Cooling & Blower" },
+      { key: "alternator", label: "Alternator / Charging" },
+    ],
+  },
+  {
+    id: "road",
+    label: "Exterior, Interior & Road Test",
+    items: [
+      { key: "glass", label: "Windshield & Glass" },
+      { key: "clutch", label: "Clutch / Transmission Shift Feel" },
+      { key: "steering", label: "Steering Feel & Unusual Noises" },
+    ],
+  },
 ];
 
 export const STATUS_LABEL: Record<InspectionStatus, string> = {
   good: "Good",
   watch: "Watch Soon",
   urgent: "Urgent Now",
+  na: "N/A",
 };
 
-const EXPLAIN: Record<string, Record<InspectionStatus, string>> = {
-  oil: {
-    good: "Okay pa ang oil at fluids. Hindi pa kailangan palitan ngayon.",
+const FINDING: Record<string, { watch: string; urgent: string }> = {
+  engine_oil: {
     watch:
-      "Malapit na madumi o kulang ang oil/fluids. Puwede pang hintayin ang susunod na PMS, pero huwag lagpasan.",
-    urgent: "Kailangan nang palitan o dagdagan ang oil/fluids ngayon para hindi masira ang makina.",
-  },
-  brakes: {
-    good: "Okay pa ang preno. May natitira pang pad at hindi kumakagat.",
-    watch:
-      "Manipis na ang pad o may kaunting tunog. Puwede pang i-schedule, huwag hintayin na tumunog nang malakas.",
+      "Madumi na o medyo mababa ang oil. Kaya pang hintayin ang susunod na PMS, huwag lagpasan.",
     urgent:
-      "Hindi na ligtas ipagpabukas ang preno. Kailangan nang ayusin bago bumiyahe nang malayo.",
+      "Kulang o ubos na ang oil, o maitim na at kailangan nang palitan para hindi masira ang makina.",
   },
-  tires: {
-    good: "May groove pa ang gulong at okay ang hangin.",
-    watch:
-      "Manipis na ang tread o hindi pantay ang hangin. Abangan at palitan bago maubos ang uka.",
-    urgent: "Mapanganib na ang gulong (ubos, bitak, o mababa ang hangin). Palitan o ayusin ngayon.",
+  coolant: {
+    watch: "Mababa ang coolant o may simula nang tumulo sa hose. Dagdagan at bantayan.",
+    urgent: "Tumutulo ang coolant o sobrang baba. Ayusin ngayon bago uminit ang makina.",
   },
-  underchassis: {
-    good: "Walang malubhang tama sa ilalim. Okay ang bushing at walang tumutulong tagas.",
-    watch: "May simula nang play o kalawang. Hindi pa emergency, pero isama sa susunod na visit.",
+  brake_fluid: {
+    watch: "Mababa o madumi na ang brake fluid. Palitan sa susunod na visit.",
+    urgent: "Kulang ang brake fluid o may leak. Huwag ipagpabukas ang preno.",
+  },
+  atf: {
+    watch: "Mababa o madumi ang ATF, CVT, o power steering fluid. Iskedyul ang palit.",
     urgent:
-      "May tumutulong tagas o maluwag na piyesa sa ilalim. Ayusin ngayon bago lumala ang biyahe.",
+      "Kulang nang malala o may leak sa fluid na ito. Ayusin bago lumala ang hatak o manibela.",
+  },
+  belts: {
+    watch: "May bitak na ang belt o may kaunting ingay ang pulley. Palitan bago maputol.",
+    urgent: "Maluwag, bitak na, o malapit nang maputol ang belt. Palitan ngayon.",
+  },
+  engine_filter: {
+    watch: "Marumi na ang engine air filter. Palitan sa susunod na PMS.",
+    urgent: "Barado na ang filter. Palitan ngayon para hindi mawalan ng hatak ang makina.",
+  },
+  cabin_filter: {
+    watch: "Marumi na ang cabin filter. Mahina ang hangin sa loob, pero kaya pang hintayin.",
+    urgent: "Barado na ang cabin filter. Palitan para lumakas ang blower at A/C.",
   },
   battery: {
-    good: "Malakas pa ang battery at malinis ang terminal.",
-    watch:
-      "Mahina na ang crank o may corrosion. Kaya pang hintayin, pero magdala ng jumper kapag mahaba ang byahe.",
+    watch: "May corrosion sa terminal o mahina na ang crank. Bantayan, lalo na sa mahabang byahe.",
     urgent: "Hindi na maaasahan ang battery. Palitan na para hindi maiwan sa daan.",
   },
+  engine_leaks: {
+    watch: "May bahid ng langis o may simula nang galaw ang mount. Bantayan.",
+    urgent: "May aktibong leak o sira ang mount. Ayusin ngayon bago kumalat.",
+  },
+  front_brakes: {
+    watch: "Manipis na ang front pad o may kaunting tunog. Iskedyul bago kumagat sa rotor.",
+    urgent: "Ubos na ang pad o gasgas na ang rotor. Ayusin bago bumiyahe nang malayo.",
+  },
+  rear_brakes: {
+    watch: "Manipis na ang rear pad o shoe. Kaya pang hintayin nang sandali.",
+    urgent: "Ubos na ang rear brake o gasgas ang drum. Ayusin ngayon.",
+  },
+  brake_lines: {
+    watch: "May simula nang kalawang o basa sa linya o caliper. Bantayan.",
+    urgent: "Tumutulo ang brake line o caliper. Huwag nang ipagpabukas.",
+  },
+  front_tires: {
+    watch: "Manipis na ang front tread o hindi pantay ang hangin. Palitan bago maubos ang uka.",
+    urgent: "Ubos, bitak, o mababa nang mapanganib ang front tire. Palitan o ayusin ngayon.",
+  },
+  rear_tires: {
+    watch: "Manipis na ang rear tread o kulang ang hangin. Abangan.",
+    urgent: "Hindi na ligtas ang rear tire. Palitan o ayusin ngayon.",
+  },
+  spare_tire: {
+    watch: "Mababa ang hangin ng spare o hindi pantay ang wear. Ihanda bago mag-biyahe.",
+    urgent: "Walang magagamit na spare, o sira na ito. Ayusin bago umalis nang malayo.",
+  },
+  shocks: {
+    watch: "May simula nang leak o tumatalbog ang shock. Palitan sa susunod na visit.",
+    urgent: "Sira na ang shock o strut. Ayusin para hindi ma-alog ang manibela at gulong.",
+  },
+  ball_joints: {
+    watch: "May kaunting play sa ball joint o control arm. Iskedyul ang palit.",
+    urgent: "Maluwag na ang ball joint o control arm. Ayusin bago mahiwalay sa daan.",
+  },
+  tie_rods: {
+    watch: "May kaunting play sa tie rod o rack end. Bantayan ang hatak ng manibela.",
+    urgent: "Maluwag na ang tie rod o rack end. Ayusin ngayon.",
+  },
+  stabilizer: {
+    watch: "May play o tuyot na ang stabilizer link o bushing. Puwede pang hintayin.",
+    urgent: "Sira na ang link o bushing at umuuga ang sasakyan. Palitan ngayon.",
+  },
+  cv_boots: {
+    watch: "May bitak ang CV boot. Palitan bago pumasok ang putik sa joint.",
+    urgent: "Punit na ang boot o umiingay ang drive shaft. Ayusin ngayon.",
+  },
+  exhaust: {
+    watch: "May bahid o kaunting leak sa ilalim. Bantayan.",
+    urgent: "Malakas ang leak sa exhaust o may tumutulong tagas sa ilalim. Ayusin ngayon.",
+  },
+  lights: {
+    watch: "May isang ilaw na malabo o hindi pareho ang liwanag. Palitan ang bulb.",
+    urgent: "May ilaw na hindi na gumagana (headlight, tail, brake, o signal). Ayusin bago gumabi.",
+  },
+  wipers: {
+    watch: "Gumuguhit na ang wiper o mababa ang washer. Palitan bago umulan.",
+    urgent: "Hindi na lumilinaw ang wiper o walang washer. Ayusin bago bumiyahe sa ulan.",
+  },
+  horn_obd: {
+    watch: "May warning light na hindi emergency, o mahina ang horn. Ipa-scan.",
+    urgent: "May warning light na kailangan nang ayusin, o walang horn. Huwag balewalain.",
+  },
   ac: {
-    good: "Malamig pa ang A/C.",
-    watch: "Mahina na ang lamig. Puwede pang gamitin, pero ipa-check bago tumagal ang tag-init.",
+    watch: "Mahina na ang lamig o ang blower. Kaya pang gamitin, ipa-check na.",
     urgent: "Halos hindi na lumalamig, o may amoy o leak. Kailangan nang ayusin.",
+  },
+  alternator: {
+    watch: "May pagbabago sa charging. Bantayan bago mamatay ang battery.",
+    urgent: "Hindi na nagcha-charge ang alternator. Ayusin ngayon.",
+  },
+  glass: {
+    watch: "May maliit na bitak o bato sa salamin. Abangan bago kumalat.",
+    urgent: "Bitak na sa paningin o sira ang windshield. Ayusin bago lumala.",
+  },
+  clutch: {
+    watch: "May kaunting slip o matigas ang shift. Iskedyul ang check.",
+    urgent: "Dumudulas ang clutch o hirap nang lumipat ang gear. Ayusin bago maiwan.",
+  },
+  steering: {
+    watch: "May kaunting ingay o bahagyang hatak ang manibela. Ipa-check.",
+    urgent: "Malakas ang ingay o hindi tuwid ang manibela. Ayusin ngayon.",
   },
 };
 
@@ -185,8 +335,117 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
+const STATUSES = new Set<InspectionStatus>(["good", "watch", "urgent", "na"]);
+
 export function defaultInspection(): InspectionItem[] {
-  return CORE_ITEMS.map((item) => ({ key: item.key, label: item.label, status: "good" }));
+  return INSPECTION_GROUPS.flatMap((group) =>
+    group.items.map((item) => ({
+      key: item.key,
+      group: group.id,
+      label: item.label,
+      status: "good" as const,
+      note: "",
+    })),
+  );
+}
+
+export function normalizeInspection(raw: unknown): InspectionItem[] {
+  const saved = Array.isArray(raw) ? raw : [];
+  const known = new Set(defaultInspection().map((item) => item.key));
+  const byKey = new Map<string, Partial<InspectionItem>>();
+  const custom: InspectionItem[] = [];
+  for (const entry of saved) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Partial<InspectionItem>;
+    if (typeof item.key !== "string") continue;
+    if (item.custom || item.key === "custom") {
+      custom.push(sanitizeItem(item, "custom"));
+      continue;
+    }
+    if (known.has(item.key)) byKey.set(item.key, item);
+  }
+  return [
+    ...defaultInspection().map((base) => {
+      const savedItem = byKey.get(base.key);
+      if (!savedItem) return base;
+      return {
+        ...base,
+        status: isStatus(savedItem.status) ? savedItem.status : "good",
+        note: clipNote(savedItem.note),
+        photo: validPhoto(savedItem.photo),
+      };
+    }),
+    ...custom,
+  ];
+}
+
+function isStatus(value: unknown): value is InspectionStatus {
+  return typeof value === "string" && STATUSES.has(value as InspectionStatus);
+}
+
+function clipNote(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, 240) : "";
+}
+
+function validPhoto(value: unknown): FloorPhoto | null {
+  if (!value || typeof value !== "object") return null;
+  const photo = value as Partial<FloorPhoto>;
+  if (typeof photo.dataUrl !== "string" || !photo.dataUrl.startsWith("data:image/")) return null;
+  return { id: photo.id || newId(), dataUrl: photo.dataUrl, kind: "repair" };
+}
+
+function sanitizeItem(item: Partial<InspectionItem>, group: string): InspectionItem {
+  return {
+    key: item.key || "custom",
+    group: item.group || group,
+    label: (item.label || "Custom finding").slice(0, 80),
+    status: isStatus(item.status) ? item.status : "watch",
+    note: clipNote(item.note),
+    photo: validPhoto(item.photo),
+    custom: true,
+  };
+}
+
+export function sectionBadge(items: InspectionItem[]): string {
+  const urgent = items.filter((item) => item.status === "urgent").length;
+  const watch = items.filter((item) => item.status === "watch").length;
+  if (urgent || watch) {
+    return [urgent ? `${urgent} Urgent` : "", watch ? `${watch} Watch` : ""]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (items.length > 0 && items.every((item) => item.status === "na")) return "N/A";
+  return "All Good";
+}
+
+export function urgentMissingPhoto(items: InspectionItem[]): InspectionItem[] {
+  return items.filter((item) => item.status === "urgent" && !item.photo?.dataUrl);
+}
+
+export function repairShots(items: InspectionItem[], extras: FloorPhoto[] = []): RepairShot[] {
+  const shots: RepairShot[] = [];
+  for (const item of items) {
+    if ((item.status === "urgent" || item.status === "watch") && item.photo?.dataUrl) {
+      shots.push({ id: item.photo.id, dataUrl: item.photo.dataUrl, label: item.label });
+    }
+  }
+  for (const photo of extras) {
+    if (photo?.dataUrl) shots.push({ id: photo.id, dataUrl: photo.dataUrl, label: "Repair" });
+  }
+  return shots;
+}
+
+export function checklistGroups(
+  items: InspectionItem[],
+): Array<{ id: string; label: string; items: InspectionItem[] }> {
+  const groups = INSPECTION_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    items: items.filter((item) => item.group === group.id && !item.custom),
+  }));
+  const custom = items.filter((item) => item.custom);
+  if (custom.length) groups.push({ id: "custom", label: "Added on the floor", items: custom });
+  return groups.filter((group) => group.items.length > 0);
 }
 
 export function splitVehicle(input: string): { make: string; model: string } {
@@ -253,13 +512,14 @@ export function inspectionBlurb(item: InspectionItem): string {
 }
 
 function explain(item: InspectionItem): string {
-  const known = EXPLAIN[item.key];
-  if (known) return known[item.status];
   const label = item.label || "Item";
+  if (item.status === "na") return `${label}: hindi kasama sa sasakyang ito.`;
   if (item.status === "good") return `${label}: okay pa. Hindi kailangan ayusin ngayon.`;
-  if (item.status === "watch")
-    return `${label}: abangan. Puwede pang hintayin, pero huwag balewalain.`;
-  return `${label}: kailangan nang ayusin ngayon para hindi lumala.`;
+  const known = FINDING[item.key];
+  if (item.status === "watch") {
+    return known?.watch || `${label}: abangan. Puwede pang hintayin, pero huwag balewalain.`;
+  }
+  return known?.urgent || `${label}: kailangan nang ayusin ngayon para hindi lumala.`;
 }
 
 export function taglishSummary(items: InspectionItem[], concern: string, fixNote: string): string {
@@ -275,7 +535,11 @@ export function taglishSummary(items: InspectionItem[], concern: string, fixNote
     urgent.length ? `Urgent Now: ${urgent.join(", ")}.` : "Walang Urgent Now sa inspection na ito.",
   );
   if (watch.length) lines.push(`Watch Soon: ${watch.join(", ")}.`);
-  if (good.length) lines.push(`Good: ${good.join(", ")}.`);
+  const noted = items
+    .filter((item) => (item.status === "urgent" || item.status === "watch") && item.note?.trim())
+    .map((item) => `${item.label}: ${item.note?.trim()}`);
+  if (noted.length) lines.push(noted.join(" "));
+  if (good.length) lines.push(`Good ang natitirang na-check (${good.length}).`);
   lines.push(
     "Kung may tanong, i-message niyo kami dito. Hindi namin ipo-post ang pangalan o plaka ninyo.",
   );
@@ -372,13 +636,16 @@ export function buildPmsReminder(input: {
 
 export function serviceSummary(concern: string, fixNote: string, items: InspectionItem[]): string {
   const flags = items
-    .filter((item) => item.status !== "good")
-    .map((item) => `${item.label} ${STATUS_LABEL[item.status]}`);
+    .filter((item) => item.status === "watch" || item.status === "urgent")
+    .map(
+      (item) =>
+        `${item.label} ${STATUS_LABEL[item.status]}${item.note?.trim() ? ` (${item.note.trim()})` : ""}`,
+    );
   return [
     "Shop floor visit.",
     concern.trim() ? `Concern: ${concern.trim()}` : "",
     fixNote.trim() ? `Fixed: ${fixNote.trim()}` : "",
-    flags.length ? `Inspection: ${flags.join(", ")}.` : "Inspection: all listed items Good.",
+    flags.length ? `Inspection: ${flags.join(", ")}.` : "Inspection: no urgent or watch items.",
   ]
     .filter(Boolean)
     .join(" ")
@@ -404,7 +671,7 @@ export function publicReportFromRecord(record: FloorRecord): PublicReport {
     vehicleModel: record.vehicleModel,
     plateNumber: record.plateNumber,
     concern: record.concern,
-    inspection: record.inspection,
+    inspection: normalizeInspection(record.inspection),
     fixNote: record.fixNote,
     photos: record.photos.filter((photo) => photo.kind === "repair"),
     summary: record.summaryTaglish,

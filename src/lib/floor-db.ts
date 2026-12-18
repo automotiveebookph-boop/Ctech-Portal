@@ -10,6 +10,8 @@ import {
 } from "@/lib/floor-preview";
 import {
   DEFAULT_BOOKING_URL,
+  repairShots,
+  type RepairShot,
   type ContentPost,
   type FloorMessage,
   type FloorPhoto,
@@ -21,6 +23,7 @@ import {
   draftSocialPosts,
   manilaMorningIso,
   manilaToday,
+  normalizeInspection,
   newId,
   newToken,
   portalOrigin,
@@ -493,7 +496,7 @@ export async function loadPublicReport(token: string): Promise<PublicReport | nu
       vehicleModel: job.vehicleModel || "",
       plateNumber: job.plateNumber || "",
       concern: job.concern || "",
-      inspection: Array.isArray(job.inspection) ? job.inspection : [],
+      inspection: normalizeInspection(job.inspection),
       fixNote: job.fixNote || "",
       photos: Array.isArray(job.photos) ? job.photos : [],
       summary: job.summary || "",
@@ -666,6 +669,7 @@ export type QueueJob = {
   feedbackSeenAt: string | null;
   storage: "database" | "preview";
   messages: FloorMessage[];
+  repairPhotos: RepairShot[];
 };
 
 export type QueueData = {
@@ -691,6 +695,7 @@ function previewJobsAsQueue(jobs: FloorRecord[]): QueueJob[] {
     feedbackSeenAt: job.feedbackSeenAt,
     storage: "preview",
     messages: job.messages,
+    repairPhotos: repairShots(job.inspection, job.photos),
   }));
 }
 
@@ -699,7 +704,7 @@ export async function loadQueue(): Promise<QueueData> {
   const jobsRes = await supabaseFleet
     .from("floor_jobs")
     .select(
-      "id, public_token, customer_name, vehicle_model, plate_number, released_at, next_pms_date, sms_status, retention_note, checkin_sentiment, checkin_feedback, checkin_at, feedback_seen_at",
+      "id, public_token, customer_name, vehicle_model, plate_number, released_at, next_pms_date, sms_status, retention_note, checkin_sentiment, checkin_feedback, checkin_at, feedback_seen_at, inspection, photos",
     )
     .order("released_at", { ascending: false })
     .limit(20);
@@ -711,7 +716,7 @@ export async function loadQueue(): Promise<QueueData> {
     };
   }
 
-  const rows = (jobsRes.data ?? []) as Array<Record<string, string | null>>;
+  const rows = (jobsRes.data ?? []) as Array<Record<string, unknown>>;
   const ids = rows.map((row) => row.id).filter(Boolean) as string[];
   const [postsRes, messagesRes] = await Promise.all([
     ids.length
@@ -772,6 +777,10 @@ export async function loadQueue(): Promise<QueueData> {
     feedbackSeenAt: (row.feedback_seen_at as string) || null,
     storage: "database",
     messages: messagesByJob.get(row.id as string) ?? [],
+    repairPhotos: repairShots(
+      Array.isArray(row.inspection) ? (row.inspection as InspectionItem[]) : [],
+      Array.isArray(row.photos) ? (row.photos as FloorPhoto[]) : [],
+    ),
   }));
   const extraJobs = preview.filter((job) => !dbTokens.has(job.publicToken));
   const posted = new Set(dbPosts.map((post) => post.floorToken));

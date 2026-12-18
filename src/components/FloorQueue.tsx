@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { formatDatePh, reportPath, type ContentPost } from "@/lib/floor";
+import { formatDatePh, reportPath, type ContentPost, type RepairShot } from "@/lib/floor";
 import {
   loadQueue,
   markFeedbackSeen,
@@ -156,6 +156,9 @@ export function FloorQueue() {
               ) : (
                 <p className="mt-2 whitespace-pre-wrap text-sm">{post.body}</p>
               )}
+              <RepairThumbs
+                shots={data.jobs.find((job) => job.token === post.floorToken)?.repairPhotos ?? []}
+              />
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <button
                   type="button"
@@ -215,6 +218,7 @@ export function FloorQueue() {
                 ))}
               </ul>
             )}
+            <RepairThumbs shots={job.repairPhotos} />
             <a
               href={`${origin}${reportPath(job.token)}`}
               className="mt-2 inline-flex min-h-11 items-center font-bold text-[#0F1E3A]"
@@ -227,6 +231,29 @@ export function FloorQueue() {
       <Link to="/floor" className="inline-flex min-h-12 items-center font-bold text-[#0F1E3A]">
         New car
       </Link>
+    </div>
+  );
+}
+
+function RepairThumbs({ shots }: { shots: RepairShot[] }) {
+  if (!shots.length) return null;
+  return (
+    <div className="mt-3">
+      <div className="text-xs font-bold uppercase text-stone-500">
+        Repair photos to attach — no name or plate
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {shots.map((shot) => (
+          <figure key={shot.id}>
+            <img
+              src={shot.dataUrl}
+              alt={shot.label}
+              className="aspect-square w-full rounded-lg object-cover"
+            />
+            <figcaption className="mt-1 text-xs text-stone-500">{shot.label}</figcaption>
+          </figure>
+        ))}
+      </div>
     </div>
   );
 }

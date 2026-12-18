@@ -268,7 +268,13 @@ async function polish(body: Record<string, unknown>): Promise<Response> {
         vehicle_type: model,
         concern,
         fix,
-        inspection: items.map((item) => ({ label: item.label, status: item.status })),
+        inspection: items
+          .filter((item) => item.status === "watch" || item.status === "urgent")
+          .map((item) => ({
+            label: item.label,
+            status: item.status,
+            note: item.note || "",
+          })),
       }),
     );
     const parsed = parseJson(content);
