@@ -31,6 +31,7 @@ import { Route as AdminSelectRouteImport } from './routes/admin.select'
 import { Route as AdminServiceLogRouteImport } from './routes/admin.service-log'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminWalkinRouteImport } from './routes/admin.walkin'
+import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as BillBillIdRouteImport } from './routes/bill.$billId'
 import { Route as MyCarIndexRouteImport } from './routes/my-car.index'
 import { Route as MyCarAppointmentsRouteImport } from './routes/my-car.appointments'
@@ -50,6 +51,7 @@ import { Route as AdminWalkinRemindersRouteImport } from './routes/admin.walkin.
 import { Route as AdminWalkinSchedulesRouteImport } from './routes/admin.walkin.schedules'
 import { Route as AdminWalkinTeamRouteImport } from './routes/admin.walkin.team'
 import { Route as AdminWalkinVehiclesRouteImport } from './routes/admin.walkin.vehicles'
+import { Route as ApiRetentionRunRouteImport } from './routes/api.retention.run'
 import { Route as AdminWalkinBillsBillIdRouteImport } from './routes/admin.walkin.bills.$billId'
 import { Route as AdminWalkinBillsNewRouteImport } from './routes/admin.walkin.bills.new'
 import { Route as AdminWalkinCustomersCustomerIdRouteImport } from './routes/admin.walkin.customers.$customerId'
@@ -169,6 +171,11 @@ const AdminWalkinRoute = AdminWalkinRouteImport.update({
   path: '/walkin',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BillBillIdRoute = BillBillIdRouteImport.update({
   id: '/bill/$billId',
   path: '/bill/$billId',
@@ -264,6 +271,11 @@ const AdminWalkinVehiclesRoute = AdminWalkinVehiclesRouteImport.update({
   path: '/vehicles',
   getParentRoute: () => AdminWalkinRoute,
 } as any)
+const ApiRetentionRunRoute = ApiRetentionRunRouteImport.update({
+  id: '/api/retention/run',
+  path: '/api/retention/run',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminWalkinBillsBillIdRoute = AdminWalkinBillsBillIdRouteImport.update({
   id: '/$billId',
   path: '/$billId',
@@ -333,6 +345,7 @@ export interface FileRoutesByFullPath {
   '/admin/service-log': typeof AdminServiceLogRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/walkin': typeof AdminWalkinRouteWithChildren
+  '/api/chat': typeof ApiChatRoute
   '/bill/$billId': typeof BillBillIdRoute
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
@@ -351,6 +364,7 @@ export interface FileRoutesByFullPath {
   '/admin/walkin/schedules': typeof AdminWalkinSchedulesRoute
   '/admin/walkin/team': typeof AdminWalkinTeamRoute
   '/admin/walkin/vehicles': typeof AdminWalkinVehiclesRouteWithChildren
+  '/api/retention/run': typeof ApiRetentionRunRoute
   '/admin/walkin/': typeof AdminWalkinIndexRoute
   '/admin/walkin/bills/$billId': typeof AdminWalkinBillsBillIdRoute
   '/admin/walkin/bills/new': typeof AdminWalkinBillsNewRoute
@@ -382,6 +396,7 @@ export interface FileRoutesByTo {
   '/admin/select': typeof AdminSelectRoute
   '/admin/service-log': typeof AdminServiceLogRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
+  '/api/chat': typeof ApiChatRoute
   '/bill/$billId': typeof BillBillIdRoute
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
@@ -400,6 +415,7 @@ export interface FileRoutesByTo {
   '/admin/walkin/schedules': typeof AdminWalkinSchedulesRoute
   '/admin/walkin/team': typeof AdminWalkinTeamRoute
   '/admin/walkin/vehicles': typeof AdminWalkinVehiclesRouteWithChildren
+  '/api/retention/run': typeof ApiRetentionRunRoute
   '/admin/walkin': typeof AdminWalkinIndexRoute
   '/admin/walkin/bills/$billId': typeof AdminWalkinBillsBillIdRoute
   '/admin/walkin/bills/new': typeof AdminWalkinBillsNewRoute
@@ -434,6 +450,7 @@ export interface FileRoutesById {
   '/admin/service-log': typeof AdminServiceLogRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/walkin': typeof AdminWalkinRouteWithChildren
+  '/api/chat': typeof ApiChatRoute
   '/bill/$billId': typeof BillBillIdRoute
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
@@ -452,6 +469,7 @@ export interface FileRoutesById {
   '/admin/walkin/schedules': typeof AdminWalkinSchedulesRoute
   '/admin/walkin/team': typeof AdminWalkinTeamRoute
   '/admin/walkin/vehicles': typeof AdminWalkinVehiclesRouteWithChildren
+  '/api/retention/run': typeof ApiRetentionRunRoute
   '/admin/walkin/': typeof AdminWalkinIndexRoute
   '/admin/walkin/bills/$billId': typeof AdminWalkinBillsBillIdRoute
   '/admin/walkin/bills/new': typeof AdminWalkinBillsNewRoute
@@ -487,6 +505,7 @@ export interface FileRouteTypes {
     | '/admin/service-log'
     | '/admin/vehicles'
     | '/admin/walkin'
+    | '/api/chat'
     | '/bill/$billId'
     | '/my-car/appointments'
     | '/my-car/book'
@@ -505,6 +524,7 @@ export interface FileRouteTypes {
     | '/admin/walkin/schedules'
     | '/admin/walkin/team'
     | '/admin/walkin/vehicles'
+    | '/api/retention/run'
     | '/admin/walkin/'
     | '/admin/walkin/bills/$billId'
     | '/admin/walkin/bills/new'
@@ -536,6 +556,7 @@ export interface FileRouteTypes {
     | '/admin/select'
     | '/admin/service-log'
     | '/admin/vehicles'
+    | '/api/chat'
     | '/bill/$billId'
     | '/my-car/appointments'
     | '/my-car/book'
@@ -554,6 +575,7 @@ export interface FileRouteTypes {
     | '/admin/walkin/schedules'
     | '/admin/walkin/team'
     | '/admin/walkin/vehicles'
+    | '/api/retention/run'
     | '/admin/walkin'
     | '/admin/walkin/bills/$billId'
     | '/admin/walkin/bills/new'
@@ -587,6 +609,7 @@ export interface FileRouteTypes {
     | '/admin/service-log'
     | '/admin/vehicles'
     | '/admin/walkin'
+    | '/api/chat'
     | '/bill/$billId'
     | '/my-car/appointments'
     | '/my-car/book'
@@ -605,6 +628,7 @@ export interface FileRouteTypes {
     | '/admin/walkin/schedules'
     | '/admin/walkin/team'
     | '/admin/walkin/vehicles'
+    | '/api/retention/run'
     | '/admin/walkin/'
     | '/admin/walkin/bills/$billId'
     | '/admin/walkin/bills/new'
@@ -629,8 +653,10 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   TechRoute: typeof TechRoute
   VehiclesRoute: typeof VehiclesRouteWithChildren
+  ApiChatRoute: typeof ApiChatRoute
   BillBillIdRoute: typeof BillBillIdRoute
   QuoteQuoteIdRoute: typeof QuoteQuoteIdRoute
+  ApiRetentionRunRoute: typeof ApiRetentionRunRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -789,6 +815,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWalkinRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bill/$billId': {
       id: '/bill/$billId'
       path: '/bill/$billId'
@@ -921,6 +954,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/walkin/vehicles'
       preLoaderRoute: typeof AdminWalkinVehiclesRouteImport
       parentRoute: typeof AdminWalkinRoute
+    }
+    '/api/retention/run': {
+      id: '/api/retention/run'
+      path: '/api/retention/run'
+      fullPath: '/api/retention/run'
+      preLoaderRoute: typeof ApiRetentionRunRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/walkin/bills/$billId': {
       id: '/admin/walkin/bills/$billId'
@@ -1136,8 +1176,10 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   TechRoute: TechRoute,
   VehiclesRoute: VehiclesRouteWithChildren,
+  ApiChatRoute: ApiChatRoute,
   BillBillIdRoute: BillBillIdRoute,
   QuoteQuoteIdRoute: QuoteQuoteIdRoute,
+  ApiRetentionRunRoute: ApiRetentionRunRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
