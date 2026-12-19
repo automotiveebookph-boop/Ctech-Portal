@@ -9,7 +9,7 @@ export const Route = createFileRoute("/admin/walkin/quotes/edit/$quoteId")({
 });
 
 type CustomerResult = { id: string; full_name: string; email: string | null; phone: string | null };
-type VehicleResult = { id: string; plate_number: string; make: string; model: string; year: number | null; customer_id: string | null };
+type VehicleResult = { id: string; plate_number: string; make: string; model: string; year: number | null; customer_id: string | null; engine_code?: string | null };
 type QuoteLine = { category: "service" | "part"; description: string; qty: number; unit_price: number; service_pricing_id: string | null };
 type Loaded = {
   clientName: string; clientContact: string; vehicleDescription: string; plateNumber: string;
@@ -44,7 +44,7 @@ function EditQuotePage() {
           ? supabaseFleet.from("customers").select("id, full_name, email, phone").eq("id", q.customer_id).maybeSingle()
           : Promise.resolve({ data: null }),
         q.vehicle_id
-          ? supabaseFleet.from("vehicles").select("id, plate_number, make, model, year, customer_id").eq("id", q.vehicle_id).maybeSingle()
+          ? supabaseFleet.from("vehicles").select("id, plate_number, make, model, year, customer_id, engine_code").eq("id", q.vehicle_id).maybeSingle()
           : Promise.resolve({ data: null }),
         supabaseFleet.from("quote_line_items").select("category, description, qty, unit_price, service_pricing_id").eq("quote_id", quoteId).order("created_at"),
       ]);

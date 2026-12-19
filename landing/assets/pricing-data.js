@@ -136,6 +136,8 @@ const vehicles = {
     "X-Trail (2.0 Gas)":             { years: [2015,2022], class: "Mid SUV",         fuel: "Gas",    oilL: 5, oilType: "Fully Synth 5W-30" },
     "Patrol (4.0 V6 Gas)":           { years: [2010,2025], class: "Large SUV/Pickup",fuel: "Gas",    oilL: 5, oilType: "Fully Synth 5W-30" },
     "Navara (2.5 Diesel)":           { years: [2015,2025], class: "Large SUV/Pickup",fuel: "Diesel", oilL: 7, oilType: "Fully Synth 5W-40" },
+    "Frontier (2.5 Diesel)":         { years: [2010,2020], class: "Large SUV/Pickup",fuel: "Diesel", oilL: 7, oilType: "Fully Synth 5W-40" },
+    "Calibre (2.5 Diesel)":          { years: [2010,2017], class: "Mid SUV",         fuel: "Diesel", oilL: 7, oilType: "Fully Synth 5W-40" },
     "Terra (2.5 Diesel)":            { years: [2018,2025], class: "Mid SUV",         fuel: "Diesel", oilL: 7, oilType: "Fully Synth 5W-40" },
     "NV350 Urvan (2.5 Diesel)":      { years: [2013,2025], class: "Large SUV/Pickup",fuel: "Diesel", oilL: 7, oilType: "Fully Synth 5W-40" },
   },
