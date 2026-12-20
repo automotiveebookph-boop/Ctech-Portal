@@ -5,6 +5,8 @@ import {
   BarChart3,
   Bell,
   CalendarCheck,
+  ClipboardCheck,
+  Megaphone,
   KeyRound,
   Car,
   FileText,
@@ -40,6 +42,8 @@ function dueUrgency(v: { service_status: DueVehicle["service_status"] }): number
 
 type NavItem = {
   to:
+    | "/floor"
+    | "/floor/content"
     | "/admin/walkin"
     | "/admin/walkin/customers"
     | "/admin/walkin/appointments"
@@ -59,6 +63,8 @@ type NavItem = {
 };
 
 const NAV: NavItem[] = [
+  { to: "/floor", label: "Shop Floor", icon: ClipboardCheck },
+  { to: "/floor/content", label: "Post Queue", icon: Megaphone },
   { to: "/admin/walkin", label: "Overview", icon: BarChart3 },
   { to: "/admin/walkin/customers", label: "Customers", icon: Users },
   { to: "/admin/walkin/quotes", label: "Quotations", icon: FileText },

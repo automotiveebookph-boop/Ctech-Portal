@@ -1790,6 +1790,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
           <div class="field"><label>Brand</label><select id="brand"><option value="">Select brand</option></select></div>
           <div class="field"><label>Model</label><select id="model" disabled><option value="">Select model</option></select></div>
           <div class="field"><label>Year</label><select id="year" disabled><option value="">Select year</option></select></div>
+          <div class="field" id="engine-field" style="display:none"><label>Engine</label><select id="engine" disabled><option value="">Select engine</option></select></div>
           <div class="field"><label>Transmission</label>
             <select id="trans" disabled>
               <option value="">Select</option>
@@ -1848,6 +1849,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
           <div class="field"><label>Brand</label><select id="co-brand"><option value="">Select brand</option></select></div>
           <div class="field"><label>Model</label><select id="co-model" disabled><option value="">Select model</option></select></div>
           <div class="field"><label>Year</label><select id="co-year" disabled><option value="">Select year</option></select></div>
+          <div class="field" id="co-engine-field" style="display:none"><label>Engine</label><select id="co-engine" disabled><option value="">Select engine</option></select></div>
           <div class="field"><label>Transmission</label>
             <select id="co-trans" disabled>
               <option value="">Select</option>
@@ -1943,6 +1945,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
           <div class="field"><label>Brand</label><select id="o-brand"><option value="">Select brand</option></select></div>
           <div class="field"><label>Model</label><select id="o-model" disabled><option value="">Select model</option></select></div>
           <div class="field full"><label>Year</label><select id="o-year" disabled><option value="">Select year</option></select></div>
+          <div class="field full" id="o-engine-field" style="display:none"><label>Engine</label><select id="o-engine" disabled><option value="">Select engine</option></select></div>
         </div>
         <div class="date-picker-label" style="margin-top:16px;">🔧 Choose your services</div>
         <div id="other-list"></div>
@@ -2381,6 +2384,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
 </footer>
 
 <script src="assets/pricing-data.js"></script>
+<script src="assets/egr-pricing.js"></script>
 <script>
 
 // ═══════════════════════════════════════════════
@@ -2449,7 +2453,9 @@ function currentBreakdown() {
   }));
   const addons = [...document.querySelectorAll('#result-addons input[type="checkbox"]:checked')].map(cb => ({
     name:  cb.dataset.name || '',
-    price: cb.dataset.quote === '1'
+    price: cb.dataset.contact === '1'
+      ? EGR_CONTACT_LABEL
+      : cb.dataset.quote === '1'
       ? 'Quote on inspection'
       : '₱' + parseInt(cb.dataset.price || '0').toLocaleString()
   }));
@@ -2526,6 +2532,35 @@ document.getElementById('success-reset').addEventListener('click', () => {
 const airFilterPricing = { "Sedan": 700, "Mid SUV": 1000, "Large SUV/Pickup": 1500 };
 const cabinFilterPrice = 500;
 
+function fillEngineSelect(brand, model, fieldEl, selectEl) {
+  if (!fieldEl || !selectEl) return;
+  const options = typeof egrEngineOptions === 'function' ? egrEngineOptions(brand, model) : [];
+  selectEl.innerHTML = '<option value="">Select engine</option>';
+  if (!options.length) {
+    fieldEl.style.display = 'none';
+    selectEl.disabled = true;
+    selectEl.value = '';
+    return;
+  }
+  options.forEach(item => {
+    const opt = document.createElement('option');
+    opt.value = item.label;
+    opt.textContent = item.label;
+    selectEl.appendChild(opt);
+  });
+  fieldEl.style.display = '';
+  selectEl.disabled = false;
+}
+
+function currentEgrQuote(brand, model, year, engine) {
+  if (!brand || brand === '__OTHER__') return resolveEgrCleaning({});
+  return resolveEgrCleaning({ brand, model, year, engine });
+}
+
+function egrPriceLabel(quote) {
+  return quote.status === 'priced' ? ('₱' + quote.price.toLocaleString()) : EGR_CONTACT_LABEL;
+}
+
 const addonCatalog = [
   { id: 'sparkplug',   name: 'Spark Plug Replacement',
     prices: 450,
@@ -2549,7 +2584,7 @@ const addonCatalog = [
     prices: 650,
     fuel: ['Gas','Diesel'], recommendAt: [],             note: 'Labor only · parts billed separately' },
   { id: 'egrsystem',   name: 'EGR System Cleaning',
-    prices: 5500,
+    prices: 'egr',
     fuel: ['Diesel'],       recommendAt: [],             note: 'On request' },
   { id: 'turbo',       name: 'Turbo System Cleaning',
     prices: 2500,
@@ -2610,9 +2645,7 @@ const otherServicesCatalog = [
   { cat: 'Engine & Transmission', icon: '⚙️', items: [
     { n: 'Change Oil Labor (Gas)',            p: 750 },
     { n: 'Change Oil Labor (Diesel)',         p: 750 },
-    { n: 'EGR Cleaning (Standard)',           p: 5500 },
-    { n: 'EGR Cleaning (Medium)',             p: 7000 },
-    { n: 'EGR Cleaning (Complex)',            p: 10500 },
+    { n: 'EGR Cleaning',                      egr: true },
     { n: 'Throttle Body Cleaning',            p: 1500 },
     { n: 'Replace Spark Plugs (Standard)',    p: 450 },
     { n: 'Replace Spark Plugs (Complex)',     p: 1500 },
@@ -2705,7 +2738,7 @@ function buildOtherServices() {
         : '';
       return `
         <div class="svc-item">
-          <input type="checkbox" id="${id}" data-price="${it.q ? 0 : it.p}" data-name="${it.n}"${it.q ? ' data-quote="1"' : ''} onchange="updateOtherTotal()">
+          <input type="checkbox" id="${id}" data-price="${it.q || it.egr ? 0 : it.p}" data-name="${it.n}"${it.q ? ' data-quote="1"' : ''}${it.egr ? ' data-egr="1"' : ''} onchange="updateOtherTotal()">
           <label for="${id}">
             <span class="svc-item-name">${it.n}${note}</span>
             <span class="svc-item-meta">${meta}</span>
@@ -2731,11 +2764,22 @@ function toggleServiceCat(ci) {
 
 // ── OTHER SERVICES TAB: total, validation, submit ──
 function otherSelected() {
-  return [...document.querySelectorAll('#other-list input[type="checkbox"]:checked')].map(cb => ({
-    name:  cb.dataset.name || '',
-    quote: cb.dataset.quote === '1',
-    price: parseInt(cb.dataset.price || '0')
-  }));
+  const egr = currentEgrQuote(oBrandSel.value, oModelSel.value, oYearSel.value, document.getElementById('o-engine')?.value);
+  return [...document.querySelectorAll('#other-list input[type="checkbox"]:checked')].map(cb => {
+    if (cb.dataset.egr === '1') {
+      return {
+        name: cb.dataset.name || 'EGR Cleaning',
+        quote: egr.status !== 'priced',
+        contact: egr.status !== 'priced',
+        price: egr.status === 'priced' ? egr.price : 0
+      };
+    }
+    return {
+      name:  cb.dataset.name || '',
+      quote: cb.dataset.quote === '1',
+      price: parseInt(cb.dataset.price || '0')
+    };
+  });
 }
 
 function updateOtherTotal() {
@@ -2760,7 +2804,9 @@ function checkOther() {
   const oBrand = document.getElementById('o-brand');
   const oModel = document.getElementById('o-model');
   const oYear  = document.getElementById('o-year');
-  const hasVehicle = oBrand.value && (oBrand.value === '__OTHER__' || (oModel.value && oYear.value));
+  const needsEngine = oBrand.value && oBrand.value !== '__OTHER__' && typeof egrNeedsEngine === 'function' && egrNeedsEngine(oBrand.value, oModel.value);
+  const hasEngine = !needsEngine || !!document.getElementById('o-engine')?.value;
+  const hasVehicle = oBrand.value && (oBrand.value === '__OTHER__' || (oModel.value && oYear.value && hasEngine));
   const hasService = otherSelected().length > 0;
   const hasContact = document.getElementById('o-name').value.trim().length >= 2
                   && document.getElementById('o-contact').value.trim().length >= 10;
@@ -2785,6 +2831,7 @@ oBrandSel.addEventListener('change', () => {
   oYearSel.innerHTML  = '<option value="">Select year</option>';
   oModelSel.disabled  = !oBrandSel.value || oBrandSel.value === '__OTHER__';
   oYearSel.disabled   = true;
+  fillEngineSelect('', '', document.getElementById('o-engine-field'), document.getElementById('o-engine'));
   checkOther();
   if (!oBrandSel.value || oBrandSel.value === '__OTHER__') return;
   Object.keys(vehicles[oBrandSel.value]).forEach(model => {
@@ -2796,6 +2843,7 @@ oBrandSel.addEventListener('change', () => {
 oModelSel.addEventListener('change', () => {
   oYearSel.innerHTML = '<option value="">Select year</option>';
   oYearSel.disabled  = !oModelSel.value;
+  fillEngineSelect(oBrandSel.value, oModelSel.value, document.getElementById('o-engine-field'), document.getElementById('o-engine'));
   checkOther();
   if (!oModelSel.value) return;
   const v = vehicles[oBrandSel.value][oModelSel.value];
@@ -2810,6 +2858,7 @@ oModelSel.addEventListener('change', () => {
   oYearSel.appendChild(olderOpt);
 });
 oYearSel.addEventListener('change', checkOther);
+document.getElementById('o-engine')?.addEventListener('change', checkOther);
 
 // Build the menu once on load and wire up the contact fields.
 buildOtherServices();
@@ -2826,12 +2875,14 @@ document.getElementById('other-submit')?.addEventListener('click', () => {
   const name    = document.getElementById('o-name').value.trim();
   const contact = document.getElementById('o-contact').value.trim();
   const email   = document.getElementById('o-email').value.trim();
+  const oEngine = document.getElementById('o-engine')?.value || '';
   const vehicleStr = oBrandSel.value === '__OTHER__'
     ? '(Other vehicle)'
-    : `${oBrandSel.value} ${oModelSel.value} ${oYearSel.value}`.trim();
+    : `${oBrandSel.value} ${oModelSel.value} ${oYearSel.value}${oEngine ? ' ' + oEngine : ''}`.trim();
 
   const total = picks.reduce((s, x) => s + x.price, 0);
   const hasQuote = picks.some(p => p.quote);
+  const hasContactQuote = picks.some(p => p.contact);
 
   // Populate the shared result panel with the selected services.
   document.getElementById('result-vehicle').textContent = `${vehicleStr} · Other Services`;
@@ -2839,8 +2890,11 @@ document.getElementById('other-submit')?.addEventListener('click', () => {
   document.getElementById('breakdown-items').innerHTML = picks.map(p => `
     <div class="breakdown-item">
       <span class="name">${p.name}</span>
-      <span class="price">${p.quote ? 'Quote on inspection' : '₱' + p.price.toLocaleString()}</span>
-    </div>`).join('') + (hasQuote ? `
+      <span class="price">  ${p.contact ? EGR_CONTACT_LABEL : (p.quote ? 'Quote on inspection' : '₱' + p.price.toLocaleString())}</span>
+    </div>`).join('') + (hasContactQuote ? `
+    <div class="pkg-inclusions" style="padding:6px 0 0;">
+      <span class="pkg-chip">${EGR_CONTACT_LABEL} for this vehicle</span>
+    </div>` : '') + (hasQuote && !hasContactQuote ? `
     <div class="pkg-inclusions" style="padding:6px 0 0;">
       <span class="pkg-chip">Quote items are priced after inspection</span>
     </div>` : '');
@@ -2914,13 +2968,19 @@ function buildResultAddons(v, odo, trans, inclusions) {
     if (!a.fuel.includes(v.fuel)) return;
     if (a.transOnly && a.transOnly !== trans) return;
     let price;
-    if (typeof a.prices === 'number') price = a.prices;
+    let contact = false;
+    if (a.id === 'egrsystem') {
+      const egr = resolveEgrCleaning(window._egrVehicle || {});
+      if (egr.status === 'priced') price = egr.price;
+      else { price = 0; contact = true; }
+    }
+    else if (typeof a.prices === 'number') price = a.prices;
     else if (a.id === 'atfmtf') price = trans === 'AT' ? 4500 : 850;
     else price = a.prices[v.class] || 0;
     const displayName = a.id === 'atfmtf'
       ? (trans === 'AT' ? 'ATF Fluid Change (Automatic)' : 'MTF Fluid Change (Manual)')
       : a.name;
-    const entry = { ...a, name: displayName, resolvedPrice: price };
+    const entry = { ...a, name: displayName, resolvedPrice: price, contact };
     if (isDueAt(a.recommendAt, odo)) recAddons.push(entry);
     else optAddons.push(entry);
   });
@@ -2933,12 +2993,12 @@ function buildResultAddons(v, odo, trans, inclusions) {
     recGroup.style.display = 'block';
     recList.innerHTML = recAddons.map(a => `
       <div class="svc-item recommended">
-        <input type="checkbox" id="ra-${a.id}" data-price="${a.resolvedPrice}" data-name="${a.name}" onchange="updateResultTotal()">
+        <input type="checkbox" id="ra-${a.id}" data-price="${a.resolvedPrice}" data-name="${a.name}"${a.contact ? ' data-quote="1" data-contact="1"' : ''} onchange="updateResultTotal()">
         <label for="ra-${a.id}">
           <span class="svc-item-name">${a.name}<span class="svc-item-note">${a.note}</span></span>
           <span class="svc-item-meta">
             <span class="svc-badge badge-rec">Recommended</span>
-            <span class="svc-price">₱${a.resolvedPrice.toLocaleString()}</span>
+            <span class="svc-price">${a.contact ? EGR_CONTACT_LABEL : '₱' + a.resolvedPrice.toLocaleString()}</span>
           </span>
         </label>
       </div>`).join('');
@@ -2948,10 +3008,10 @@ function buildResultAddons(v, odo, trans, inclusions) {
 
   optList.innerHTML = optAddons.map(a => `
     <div class="svc-item">
-      <input type="checkbox" id="ra-${a.id}" data-price="${a.resolvedPrice}" data-name="${a.name}" onchange="updateResultTotal()">
+      <input type="checkbox" id="ra-${a.id}" data-price="${a.resolvedPrice}" data-name="${a.name}"${a.contact ? ' data-quote="1" data-contact="1"' : ''} onchange="updateResultTotal()">
       <label for="ra-${a.id}">
         <span class="svc-item-name">${a.name}<span class="svc-item-note">${a.note}</span></span>
-        <span class="svc-item-meta"><span class="svc-price">₱${a.resolvedPrice.toLocaleString()}</span></span>
+        <span class="svc-item-meta"><span class="svc-price">${a.contact ? EGR_CONTACT_LABEL : '₱' + a.resolvedPrice.toLocaleString()}</span></span>
       </label>
     </div>`).join('');
 
@@ -2988,6 +3048,7 @@ brandSelect.addEventListener('change', () => {
   yearSelect.disabled  = true;
   transSelect.disabled = true;
   odoSelect.disabled   = true;
+  fillEngineSelect('', '', document.getElementById('engine-field'), document.getElementById('engine'));
   checkComplete();
   if (brandSelect.value === '__OTHER__') {
     alert("For vehicles not listed, we'll give you a manual quote on Messenger within 1 hour. Click 'Get Free Estimate' to be redirected!");
@@ -3011,6 +3072,7 @@ modelSelect.addEventListener('change', () => {
   yearSelect.disabled  = !modelSelect.value;
   transSelect.disabled = true;
   odoSelect.disabled   = true;
+  fillEngineSelect(brandSelect.value, modelSelect.value, document.getElementById('engine-field'), document.getElementById('engine'));
   checkComplete();
   if (!modelSelect.value) return;
   const v = vehicles[brandSelect.value][modelSelect.value];
@@ -3042,6 +3104,7 @@ transSelect.addEventListener('change', () => {
 
 odoSelect.addEventListener('change', () => { checkComplete(); });
 odoSelect.addEventListener('input', () => { checkComplete(); });
+document.getElementById('engine')?.addEventListener('change', checkComplete);
 pmsName.addEventListener('input', checkComplete);
 pmsContact.addEventListener('input', checkComplete);
 pmsEmail.addEventListener('input', checkComplete);
@@ -3070,7 +3133,9 @@ function checkComplete() {
     trans: transSelect.value, odo: odoSelect.value, name: pmsName.value, contact: pmsContact.value
   });
   if (manual) return;
-  const hasVehicle = brandSelect.value && modelSelect.value && yearSelect.value && transSelect.value && parseInt(odoSelect.value) > 0;
+  const needsEngine = typeof egrNeedsEngine === 'function' && egrNeedsEngine(brandSelect.value, modelSelect.value);
+  const hasEngine = !needsEngine || !!document.getElementById('engine')?.value;
+  const hasVehicle = brandSelect.value && modelSelect.value && yearSelect.value && transSelect.value && parseInt(odoSelect.value) > 0 && hasEngine;
   const hasContact = pmsName.value.trim().length >= 2 && pmsContact.value.trim().length >= 10;
   submitBtn.disabled = !(hasVehicle && hasContact);
 }
@@ -3092,8 +3157,10 @@ submitBtn.addEventListener('click', async () => {
   const basePrice = pmsPricing[oilKey] || 4000;
 
   // Populate result panel
+  const pmsEngine = document.getElementById('engine')?.value || '';
+  window._egrVehicle = { brand: brandSelect.value, model: modelSelect.value, year: yearSelect.value, engine: pmsEngine };
   document.getElementById('result-vehicle').textContent =
-    `${brandSelect.value} ${modelSelect.value} ${yearSelect.value} ${trans} · ${(odo/1000).toFixed(0)}K PMS`;
+    `${brandSelect.value} ${modelSelect.value} ${yearSelect.value}${pmsEngine ? ' ' + pmsEngine : ''} ${trans} · ${(odo/1000).toFixed(0)}K PMS`;
   document.getElementById('breakdown-title').textContent = 'PMS Package Breakdown';
 
   const bdEl = document.getElementById('breakdown-items');
@@ -3115,7 +3182,7 @@ submitBtn.addEventListener('click', async () => {
   // Store context for Book/Email buttons
   document.getElementById('result-state').dataset.service = 'PMS';
   document.getElementById('result-state').dataset.vehicle =
-    `${brandSelect.value} ${modelSelect.value} ${yearSelect.value} ${trans}`;
+    `${brandSelect.value} ${modelSelect.value} ${yearSelect.value}${pmsEngine ? ' ' + pmsEngine : ''} ${trans}`;
   document.getElementById('result-state').dataset.odo = odo;
   document.getElementById('result-state').dataset.name = pmsName.value.trim();
   document.getElementById('result-state').dataset.contact = pmsContact.value.trim();
@@ -3395,7 +3462,7 @@ function getResultContext() {
   const addonRows = [...document.querySelectorAll('#result-addons input[type="checkbox"]:checked')];
   const lines = [
     ...baseRows.map(r => `  • ${r.querySelector('.name')?.textContent}: ${r.querySelector('.price')?.textContent}`),
-    ...addonRows.map(cb => `  • ${cb.dataset.name}: ${cb.dataset.quote === '1' ? 'Quote on inspection' : '₱' + parseInt(cb.dataset.price).toLocaleString()}`)
+    ...addonRows.map(cb => `  • ${cb.dataset.name}: ${cb.dataset.contact === '1' ? EGR_CONTACT_LABEL : (cb.dataset.quote === '1' ? 'Quote on inspection' : '₱' + parseInt(cb.dataset.price).toLocaleString())}`)
   ].join('\n');
   return {
     service:  rs.dataset.service  || '',
@@ -3557,7 +3624,9 @@ function checkCO() {
     trans: coTransSel.value, odo: coOdoSel.value, name: coName.value, contact: coContact.value
   });
   if (manual) return;
-  const hasVehicle = coBrandSel.value && coModelSel.value && coYearSel.value && coTransSel.value && parseInt(coOdoSel.value) > 0;
+  const needsEngine = typeof egrNeedsEngine === 'function' && egrNeedsEngine(coBrandSel.value, coModelSel.value);
+  const hasEngine = !needsEngine || !!document.getElementById('co-engine')?.value;
+  const hasVehicle = coBrandSel.value && coModelSel.value && coYearSel.value && coTransSel.value && parseInt(coOdoSel.value) > 0 && hasEngine;
   const hasContact = coName.value.trim().length >= 2 && coContact.value.trim().length >= 10;
   coSubmitBtn.disabled = !(hasVehicle && hasContact);
 }
@@ -3568,6 +3637,7 @@ coBrandSel.addEventListener('change', () => {
   coTransSel.value = ''; coOdoSel.value = '';
   coModelSel.disabled = !coBrandSel.value || coBrandSel.value === '__OTHER__';
   coYearSel.disabled = true; coTransSel.disabled = true; coOdoSel.disabled = true;
+  fillEngineSelect('', '', document.getElementById('co-engine-field'), document.getElementById('co-engine'));
 
   checkCO();
   if (coBrandSel.value === '__OTHER__') {
@@ -3591,6 +3661,7 @@ coModelSel.addEventListener('change', () => {
   coTransSel.value = ''; coOdoSel.value = '';
   coYearSel.disabled = !coModelSel.value;
   coTransSel.disabled = true; coOdoSel.disabled = true;
+  fillEngineSelect(coBrandSel.value, coModelSel.value, document.getElementById('co-engine-field'), document.getElementById('co-engine'));
 
   if (coModelSel.value && coBrandSel.value !== '__OTHER__') {
     const v = vehicles[coBrandSel.value][coModelSel.value];
@@ -3619,6 +3690,7 @@ coTransSel.addEventListener('change', () => {
 });
 coOdoSel.addEventListener('change', () => { checkCO(); });
 coOdoSel.addEventListener('input', () => { checkCO(); });
+document.getElementById('co-engine')?.addEventListener('change', checkCO);
 
 document.getElementById('co-oil-toggle').querySelectorAll('.oil-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -3645,7 +3717,9 @@ coSubmitBtn.addEventListener('click', async () => {
   const synthLabel = synth === 'SemiSynth' ? 'Semi-Synthetic 10W40' : (v.fuel === 'Gas' ? 'Fully Synthetic 5W30' : 'Fully Synthetic 5W40');
   const oilKey = `${v.oilL}L_${v.fuel === 'Gas' ? 'Gas' : 'Diesel'}_${synth}`;
   const basePrice = oilChangePricing[oilKey] || 2990;
-  const vehicleStr = `${coBrandSel.value} ${coModelSel.value} ${coYearSel.value} ${trans}`;
+  const coEngine = document.getElementById('co-engine')?.value || '';
+  window._egrVehicle = { brand: coBrandSel.value, model: coModelSel.value, year: coYearSel.value, engine: coEngine };
+  const vehicleStr = `${coBrandSel.value} ${coModelSel.value} ${coYearSel.value}${coEngine ? ' ' + coEngine : ''} ${trans}`;
 
   // Populate result panel
   document.getElementById('result-vehicle').textContent = `${vehicleStr} · ${(odo/1000).toFixed(0)}K Oil Change`;

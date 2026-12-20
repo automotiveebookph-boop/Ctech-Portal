@@ -157,3 +157,51 @@ without this — it only affects the reset flow.
 - **Booking confirmation → Messenger** — confirmation says "we'll message you shortly"
   and auto-redirects to C-Tech Messenger after 3s (booking details in the m.me referral).
 - **Still pending:** add the three new subdomains to the Supabase reset-URL allowlist (§6).
+
+---
+
+## 9. Retention queue and website FAQ (portal)
+
+Apply `supabase/migrations/20261218100000_retention_queue.sql` and
+`supabase/migrations/20261218100100_chat_leads.sql` on project `azcrctokesvpwxdptatl`.
+
+Saving a job to `service_history` (job order, service log, technician app, or
+"Save to service history" on a bill) queues two rows:
+
+| Type | When | What the runner does |
+|---|---|---|
+| `google_review` | 9:00 Asia/Manila the next day | Customer email via Resend, with `CTECH_GOOGLE_REVIEW_URL`. If that URL is unset, the row stays `queued` and the run logs a skip — it does not crash. |
+| `pms_due` | 9:00 Asia/Manila + 6 months, target +5,000 km | Customer email when an address exists, and a **Telegram** alert to the shop. Internal alerts are Telegram only. |
+
+Staff manage the queue on **Service Reminders** (`/admin/walkin/reminders`): pause, resume, retry, resend.
+
+Drain due rows (nothing sends without the secrets in `.env.example`):
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $CRON_SECRET" \
+  "http://localhost:3000/api/retention/run?limit=20"
+```
+
+The public site can call the FAQ later:
+
+```bash
+curl -X POST http://localhost:3000/api/chat \
+  -H "Origin: https://ctechautomotiveph.com" \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"What time can I book PMS?"}]}'
+```
+
+A qualified chat (name + phone or email + vehicle or service, or a booking/callback request with a phone or email) is stored in `chat_leads`. If they named a future date, a pending appointment is created too. The shop is pinged on Telegram, not Messenger.
+
+Edit shop facts in `src/lib/ctech-knowledge.ts`. The assistant must not invent a final repair price. The only fixed amount it may state is the ₱1,000 GCash home-service reservation.
+
+---
+
+## 10. Shop floor (60-second release)
+
+Apply `supabase/migrations/20261218120000_floor_jobs.sql` on project `azcrctokesvpwxdptatl` after the retention migration. Staff open **Shop Floor** (`/floor`) from the walk-in sidebar, the overview, or the technician app.
+
+Releasing a car writes `floor_jobs`, a `service_history` row (which queues the usual retention reminders), then moves the `pms_due` row to the 3-month, 6-month, or custom date picked on screen 3. The customer report is `/inspect/<token>`. The same-day check-in is `/checkin/<token>`. Draft Facebook and Google posts live in **Post Queue** (`/floor/content`) and are never auto-published.
+
+Without the migration, the same phone can still finish the flow in preview mode (report, check-in, and drafts stay in that browser). AI scan, voice transcription, live SMS, and the owner Telegram ping stay off until their keys are set. See `.env.example` for `LLM_API_KEY`, `SMS_PROVIDER`, Semaphore or PhilSMS, and `CTECH_BOOKING_URL`.

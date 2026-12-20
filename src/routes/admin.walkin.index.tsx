@@ -169,6 +169,13 @@ function WalkinOverview() {
       </header>
 
       <main className="p-4 md:p-8">
+        <Link
+          to="/floor"
+          className="mb-4 flex min-h-14 items-center justify-center rounded-2xl text-base font-bold shadow"
+          style={{ backgroundColor: "#C9A227", color: "#0F1E3A" }}
+        >
+          Shop Floor — new car in 60 seconds
+        </Link>
         <div className="mb-6 rounded-2xl border-2 p-5 md:p-6" style={{ borderColor: "#C9A227", backgroundColor: "#0F1E3A" }}>
           <div className="text-xs font-bold uppercase tracking-widest" style={{ color: "#C9A227" }}>
             Front Desk Quick Search

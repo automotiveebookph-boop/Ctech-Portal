@@ -5,6 +5,7 @@ import { Copy, MapPin, Plus, Send, Trash2, X } from "lucide-react";
 import { supabaseFleet } from "@/lib/supabase-fleet";
 import { peso } from "@/lib/fleet-utils";
 import { ACTIVE_JOB_STATUSES, buildDispatchMessage, fmtJobDate, JOB_STATUS_LABEL, JOB_STATUS_STYLE, type PlannedItem, type TechJob } from "@/lib/tech-jobs";
+import { isEgrCleaningName, parseEgrVehicleText, resolveEgrCleaning } from "@/lib/egr-pricing";
 
 export const Route = createFileRoute("/admin/walkin/dispatch")({
   // ?quote=<id> or ?booking=<id> opens a new job order prefilled from that record.
@@ -62,10 +63,10 @@ function DispatchPage() {
       ]);
       setTechs((st ?? []) as Staff[]);
       const seen = new Map<string, { title: string; price: number; category: "service" | "part"; id?: string }>();
-      for (const c of (cat ?? []) as { id: string; name: string; price: number; category: string }[]) seen.set(c.name.toLowerCase(), { title: c.name, price: Number(c.price), category: c.category === "filter" ? "part" : "service", id: c.id });
+      for (const c of (cat ?? []) as { id: string; name: string; price: number; category: string }[]) seen.set(c.name.toLowerCase(), { title: c.name, price: isEgrCleaningName(c.name) ? 0 : Number(c.price), category: c.category === "filter" ? "part" : "service", id: c.id });
       for (const l of (past ?? []) as { description: string; unit_price: number; category: "service" | "part" }[]) {
         const t = l.description.split("\n")[0].trim();
-        if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), { title: t, price: Number(l.unit_price), category: l.category });
+        if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), { title: t, price: isEgrCleaningName(t) ? 0 : Number(l.unit_price), category: l.category });
       }
       setSuggest([...seen.values()]);
     })();
@@ -252,7 +253,9 @@ function DispatchPage() {
                         onChange={(e) => {
                           const hit = suggest.find((s) => s.title.toLowerCase() === e.target.value.toLowerCase());
                           const items = [...draft.planned_items];
-                          items[i] = hit && !it.price ? { ...it, title: e.target.value, price: hit.price, category: hit.category, service_pricing_id: hit.id ?? null } : { ...it, title: e.target.value };
+                          const egr = isEgrCleaningName(e.target.value) ? resolveEgrCleaning(parseEgrVehicleText(draft.vehicle_description)) : null;
+                          const egrPrice = egr?.status === "priced" ? egr.price : 0;
+                          items[i] = hit && !it.price ? { ...it, title: e.target.value, price: isEgrCleaningName(e.target.value) ? egrPrice : hit.price, category: hit.category, service_pricing_id: hit.id ?? null } : { ...it, title: e.target.value };
                           setDraft({ ...draft, planned_items: items });
                         }} />
                       <input type="number" min="1" className={inputCls} value={it.qty} onChange={(e) => { const items = [...draft.planned_items]; items[i] = { ...it, qty: Math.max(1, Number(e.target.value) || 1) }; setDraft({ ...draft, planned_items: items }); }} />

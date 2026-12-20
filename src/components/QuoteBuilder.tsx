@@ -5,11 +5,12 @@ import { supabaseFleet } from "@/lib/supabase-fleet";
 import { peso } from "@/lib/fleet-utils";
 import { isDeduction, joinDescription, pesoSigned, quoteTotals, splitDescription } from "@/lib/quote-lines";
 import { OIL_CHANGE_INCLUSIONS, PMS_INCLUSIONS, parsePackage, type PackageInfo } from "@/lib/packages";
+import { EGR_CONTACT_LABEL, egrEngineOptions, egrNeedsEngine, egrVehicleFromQuote, isEgrCleaningName, resolveEgrCleaning } from "@/lib/egr-pricing";
 
 type CatalogItem = { id: string; category: string; name: string; price: number };
 type StaffOption = { id: string; full_name: string };
 type CustomerResult = { id: string; full_name: string; email: string | null; phone: string | null };
-type VehicleResult = { id: string; plate_number: string; make: string; model: string; year: number | null; customer_id: string | null };
+type VehicleResult = { id: string; plate_number: string; make: string; model: string; year: number | null; customer_id: string | null; engine_code?: string | null };
 type SavedItem = { title: string; price: number; category: "service" | "part"; count: number };
 type Line = { key: number; category: "service" | "part"; description: string; qty: number; unit_price: number; service_pricing_id?: string | null };
 
@@ -139,6 +140,7 @@ export function QuoteBuilder({
   const [vehicle, setVehicle] = useState<VehicleResult | null>(initialVehicle);
   const [vehicleDescription, setVehicleDescription] = useState(initialVehicleDescription);
   const [plateNumber, setPlateNumber] = useState(initialPlateNumber);
+  const [egrEngine, setEgrEngine] = useState(initialVehicle?.engine_code ?? "");
   const [odometerKm, setOdometerKm] = useState(initialOdometerKm);
 
   const [validUntil, setValidUntil] = useState(initialValidUntil ?? isoPlusDays(cfg.defaultDays));
@@ -172,8 +174,31 @@ export function QuoteBuilder({
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const savedMatch = savedItems.find((s) => s.title.toLowerCase() === customDesc.trim().toLowerCase()) ?? null;
 
+  const currentEgrVehicle = egrVehicleFromQuote({
+    make: vehicle?.make,
+    model: vehicle?.model,
+    year: vehicle?.year,
+    engine: egrEngine || vehicle?.engine_code,
+    description: vehicle ? `${vehicle.make} ${vehicle.model} ${vehicle.year ?? ""} ${egrEngine || vehicle.engine_code || ""}` : vehicleDescription,
+  });
+  const currentEgrQuote = resolveEgrCleaning(currentEgrVehicle);
+  const egrBrand = vehicle?.make ?? currentEgrVehicle.brand;
+  const egrModel = vehicle?.model ?? vehicleDescription;
+  const showEgrEngine = egrNeedsEngine(egrBrand, egrModel) || egrEngineOptions(egrBrand, egrModel).length > 0;
+  const egrEngines = egrEngineOptions(egrBrand, egrModel);
+
+  function resolvedEgrPrice(): number | null {
+    return currentEgrQuote.status === "priced" ? currentEgrQuote.price : null;
+  }
+
   function onCustomDescChange(value: string) {
     setCustomDesc(value);
+    if (isEgrCleaningName(value)) {
+      const price = resolvedEgrPrice();
+      if (price != null && !customPrice) setCustomPrice(String(price));
+      setCustomCat("service");
+      return;
+    }
     // Picking a remembered line fills in its last price and type (only if price is still empty).
     const hit = savedItems.find((s) => s.title.toLowerCase() === value.trim().toLowerCase());
     if (hit && !customPrice) { setCustomPrice(String(hit.price)); setCustomCat(hit.category); }
@@ -203,6 +228,9 @@ export function QuoteBuilder({
         if (prev) prev.count++;
         else seen.set(key, { title, price: Number(l.unit_price), category: l.category, count: 1 });
       }
+      for (const item of seen.values()) {
+        if (isEgrCleaningName(item.title)) item.price = 0;
+      }
       setSavedItems([...seen.values()].sort((a, b) => b.count - a.count));
       if (st?.length && !initialPreparedBy) setPreparedBy(st[0].id);
     })();
@@ -221,7 +249,7 @@ export function QuoteBuilder({
   useEffect(() => {
     if (vehicleMode !== "existing" || vehicleQuery.trim().length < 2) { setVehicleResults([]); return; }
     const handle = setTimeout(async () => {
-      let q = supabaseFleet.from("vehicles").select("id, plate_number, make, model, year, customer_id").order("plate_number").limit(10);
+      let q = supabaseFleet.from("vehicles").select("id, plate_number, make, model, year, customer_id, engine_code").order("plate_number").limit(10);
       q = customer?.id ? q.eq("customer_id", customer.id) : q.or(`plate_number.ilike.%${vehicleQuery}%,make.ilike.%${vehicleQuery}%,model.ilike.%${vehicleQuery}%`);
       const { data } = await q;
       setVehicleResults((data ?? []) as VehicleResult[]);
@@ -238,7 +266,7 @@ export function QuoteBuilder({
     const handle = setTimeout(async () => {
       const { data } = await supabaseFleet
         .from("vehicles")
-        .select("id, plate_number, make, model, year, customer_id")
+        .select("id, plate_number, make, model, year, customer_id, engine_code")
         .ilike("plate_number", norm.split("").join("%"))
         .limit(10);
       const v = ((data ?? []) as VehicleResult[]).find((x) => x.plate_number.replace(/\s+/g, "").toUpperCase() === norm);
@@ -261,6 +289,17 @@ export function QuoteBuilder({
   }
 
   function addLine(line: Omit<Line, "key">) { setLines((c) => [...c, { ...line, key: nextKey.current++ }]); }
+  function addCatalogItem(item: CatalogItem) {
+    if (isEgrCleaningName(item.name)) {
+      const price = resolvedEgrPrice();
+      if (price == null) { toast.error(EGR_CONTACT_LABEL); return; }
+      addLine({ category: catToLineCategory(item.category), description: item.name, qty: 1, unit_price: price, service_pricing_id: item.id });
+      toast.success(`Added ${item.name} · ${peso(price)}`);
+      return;
+    }
+    addLine({ category: catToLineCategory(item.category), description: item.name, qty: 1, unit_price: item.price, service_pricing_id: item.id });
+    toast.success(`Added ${item.name}`);
+  }
   function removeLine(key: number) { setLines((c) => c.filter((l) => l.key !== key)); if (editingKey === key) cancelEdit(); }
 
   // Clicking a line in the summary loads it back into the custom-line (or
@@ -467,7 +506,7 @@ export function QuoteBuilder({
                 {vehicleResults.length > 0 && !vehicle && (
                   <div className="absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-stone-200 bg-white shadow-lg">
                     {vehicleResults.map((v) => (
-                      <button key={v.id} onClick={() => { setVehicle(v); setVehicleResults([]); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-stone-50">
+                      <button key={v.id} onClick={() => { setVehicle(v); setEgrEngine(v.engine_code ?? ""); setVehicleResults([]); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-stone-50">
                         {v.plate_number} · {v.make} {v.model} {v.year ?? ""}
                       </button>
                     ))}
@@ -478,6 +517,15 @@ export function QuoteBuilder({
               <div className="mb-3 grid grid-cols-2 gap-3">
                 <div><label className={labelCls}>Vehicle</label><input className={inputCls} value={vehicleDescription} onChange={(e) => setVehicleDescription(e.target.value)} placeholder="e.g. Toyota Vios 2019, 1.3 Gas" /></div>
                 <div><label className={labelCls}>Plate number</label><input className={inputCls} value={plateNumber} onChange={(e) => setPlateNumber(e.target.value.toUpperCase())} placeholder="Needed for service history" /></div>
+              </div>
+            )}
+            {showEgrEngine && (
+              <div className="mb-3">
+                <label className={labelCls}>Engine (for EGR Cleaning)</label>
+                <select className={inputCls} value={egrEngine} onChange={(e) => setEgrEngine(e.target.value)}>
+                  <option value="">Select engine</option>
+                  {egrEngines.map((eng) => <option key={eng.id} value={eng.label}>{eng.label}</option>)}
+                </select>
               </div>
             )}
             {plateMatch && (
@@ -517,7 +565,9 @@ export function QuoteBuilder({
                 <datalist id="saved-line-items">
                   {savedItems.map((s) => <option key={s.title} value={s.title}>{`${peso(s.price)} · ${s.category}`}</option>)}
                 </datalist>
-                {savedMatch && <div className="mt-1 text-xs text-stone-500">Last quoted at {peso(savedMatch.price)} · used {savedMatch.count}×</div>}
+                {isEgrCleaningName(customDesc) ? (
+                  <div className="mt-1 text-xs text-stone-500">{currentEgrQuote.status === "priced" ? `EGR Cleaning for this vehicle: ${peso(currentEgrQuote.price)}` : EGR_CONTACT_LABEL}</div>
+                ) : savedMatch && <div className="mt-1 text-xs text-stone-500">Last quoted at {peso(savedMatch.price)} · used {savedMatch.count}×</div>}
               </div>
               <div><label className={labelCls}>Type</label><select className={inputCls} value={customCat} onChange={(e) => setCustomCat(e.target.value as "service" | "part")}><option value="service">Service</option><option value="part">Part</option></select></div>
               <div><label className={labelCls}>Qty</label><input type="number" min="1" className={inputCls} value={customQty} onChange={(e) => setCustomQty(e.target.value)} /></div>
@@ -623,16 +673,15 @@ export function QuoteBuilder({
                     const badge = packageBadge(item);
                     return (
                       <button key={item.id} onClick={() => {
-                        addLine({ category: catToLineCategory(item.category), description: item.name, qty: 1, unit_price: item.price, service_pricing_id: item.id });
+                        addCatalogItem(item);
                         const pkg = parsePackage(item.name);
                         if (pkg && pkgKey === null) pickInclusions(pkg.type === "PMS" ? "pms" : "oil_change");
-                        toast.success(`Added ${item.name}`);
                       }} className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-left hover:border-amber-400" style={{ borderLeft: `3px solid ${badge.color}` }}>
                         <div className="min-w-0">
                           <div className="text-xs font-bold uppercase tracking-wide" style={{ color: badge.color }}>{badge.label}</div>
                           <div className="text-sm font-semibold" style={{ color: "#0F1E3A" }}>{item.name}</div>
                         </div>
-                        <div className="shrink-0 font-mono text-sm text-stone-600">{peso(item.price)}</div>
+                        <div className="shrink-0 font-mono text-sm text-stone-600">{isEgrCleaningName(item.name) ? (currentEgrQuote.status === "priced" ? peso(currentEgrQuote.price) : EGR_CONTACT_LABEL) : peso(item.price)}</div>
                       </button>
                     );
                   })}

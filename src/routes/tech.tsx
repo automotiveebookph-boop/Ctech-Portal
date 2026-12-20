@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Check, ClipboardCheck, LogOut, MapPin, Minus, Phone, Plus, Printer, Send, Trash2, Wrench } from "lucide-react";
@@ -10,6 +10,7 @@ import { InspectionForm } from "@/components/InspectionForm";
 import { INSPECTION_TEMPLATE_VERSION, counts, inspectionProblem, newInspection, summaryLine, type InspectionState } from "@/lib/inspection";
 import { bluetoothSupported, buildReceipt, connectedPrinterName, forgetPrinter, printBluetooth, rawbtUrl, type ReceiptData } from "@/lib/thermal-print";
 import { ACTIVE_JOB_STATUSES, fmtJobDate, JOB_STATUS_LABEL, JOB_STATUS_STYLE, type TechJob } from "@/lib/tech-jobs";
+import { isEgrCleaningName, parseEgrVehicleText, resolveEgrCleaning } from "@/lib/egr-pricing";
 
 export const Route = createFileRoute("/tech")({
   head: () => ({ meta: [{ title: "Home Service — C-Tech Automotive" }] }),
@@ -127,7 +128,7 @@ function TechApp() {
         const k = title.toLowerCase();
         const prev = seen.get(k);
         if (prev) prev.count++;
-        else seen.set(k, { title, price: Number(l.unit_price), category: l.category, count: 1 });
+        else seen.set(k, { title, price: isEgrCleaningName(title) ? 0 : Number(l.unit_price), category: l.category, count: 1 });
       }
       setCommon([...seen.values()].sort((a, b) => b.count - a.count).slice(0, 12));
     })();
@@ -342,6 +343,9 @@ function TechApp() {
           <button onClick={() => startJob(null)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-5 text-lg font-bold shadow" style={{ backgroundColor: GOLD, color: NAVY }}>
             <Plus className="h-6 w-6" /> Start new job
           </button>
+          <Link to="/floor" className="flex w-full items-center justify-center rounded-2xl border-2 bg-white py-4 text-base font-bold" style={{ borderColor: NAVY, color: NAVY }}>
+            Shop floor check-in
+          </Link>
 
           <section>
             <h2 className="mb-2 font-bold" style={{ color: NAVY }}>{me.isAdmin ? "All active job orders" : "My jobs"} ({myJobs.length})</h2>
@@ -484,9 +488,17 @@ function TechApp() {
             <h2 className="mb-3 text-lg font-bold" style={{ color: NAVY }}>Common items</h2>
             <div className="grid grid-cols-2 gap-2">
               {common.map((c) => (
-                <button key={c.title} onClick={() => addLine(c.title, c.category, c.price)} className="min-h-[72px] rounded-xl border-2 border-stone-200 p-3 text-left active:bg-amber-50">
+                <button key={c.title} onClick={() => {
+                  if (isEgrCleaningName(c.title)) {
+                    const quote = resolveEgrCleaning(parseEgrVehicleText(vehicle));
+                    if (quote.status !== "priced") { toast.error(quote.label); return; }
+                    addLine(c.title, c.category, quote.price);
+                    return;
+                  }
+                  addLine(c.title, c.category, c.price);
+                }} className="min-h-[72px] rounded-xl border-2 border-stone-200 p-3 text-left active:bg-amber-50">
                   <div className="text-sm font-semibold leading-tight" style={{ color: NAVY }}>{c.title}</div>
-                  <div className="mt-1 font-mono text-sm text-stone-600">{peso(c.price)}</div>
+                  <div className="mt-1 font-mono text-sm text-stone-600">{isEgrCleaningName(c.title) ? (resolveEgrCleaning(parseEgrVehicleText(vehicle)).status === "priced" ? peso(resolveEgrCleaning(parseEgrVehicleText(vehicle)).price ?? 0) : "Contact us") : peso(c.price)}</div>
                 </button>
               ))}
             </div>
