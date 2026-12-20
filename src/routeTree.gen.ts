@@ -44,6 +44,7 @@ import { Route as MyCarIndexRouteImport } from './routes/my-car.index'
 import { Route as MyCarAppointmentsRouteImport } from './routes/my-car.appointments'
 import { Route as MyCarBookRouteImport } from './routes/my-car.book'
 import { Route as MyCarHistoryRouteImport } from './routes/my-car.history'
+import { Route as PassportTokenRouteImport } from './routes/passport.$token'
 import { Route as QuoteQuoteIdRouteImport } from './routes/quote.$quoteId'
 import { Route as VehiclesUnitIdRouteImport } from './routes/vehicles.$unitId'
 import { Route as AdminWalkinIndexRouteImport } from './routes/admin.walkin.index'
@@ -243,6 +244,11 @@ const MyCarHistoryRoute = MyCarHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => MyCarRoute,
 } as any)
+const PassportTokenRoute = PassportTokenRouteImport.update({
+  id: '/passport/$token',
+  path: '/passport/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuoteQuoteIdRoute = QuoteQuoteIdRouteImport.update({
   id: '/quote/$quoteId',
   path: '/quote/$quoteId',
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
   '/my-car/history': typeof MyCarHistoryRoute
+  '/passport/$token': typeof PassportTokenRoute
   '/quote/$quoteId': typeof QuoteQuoteIdRoute
   '/vehicles/$unitId': typeof VehiclesUnitIdRoute
   '/floor/': typeof FloorIndexRoute
@@ -455,6 +462,7 @@ export interface FileRoutesByTo {
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
   '/my-car/history': typeof MyCarHistoryRoute
+  '/passport/$token': typeof PassportTokenRoute
   '/quote/$quoteId': typeof QuoteQuoteIdRoute
   '/vehicles/$unitId': typeof VehiclesUnitIdRoute
   '/floor': typeof FloorIndexRoute
@@ -516,6 +524,7 @@ export interface FileRoutesById {
   '/my-car/appointments': typeof MyCarAppointmentsRoute
   '/my-car/book': typeof MyCarBookRoute
   '/my-car/history': typeof MyCarHistoryRoute
+  '/passport/$token': typeof PassportTokenRoute
   '/quote/$quoteId': typeof QuoteQuoteIdRoute
   '/vehicles/$unitId': typeof VehiclesUnitIdRoute
   '/floor/': typeof FloorIndexRoute
@@ -578,6 +587,7 @@ export interface FileRouteTypes {
     | '/my-car/appointments'
     | '/my-car/book'
     | '/my-car/history'
+    | '/passport/$token'
     | '/quote/$quoteId'
     | '/vehicles/$unitId'
     | '/floor/'
@@ -635,6 +645,7 @@ export interface FileRouteTypes {
     | '/my-car/appointments'
     | '/my-car/book'
     | '/my-car/history'
+    | '/passport/$token'
     | '/quote/$quoteId'
     | '/vehicles/$unitId'
     | '/floor'
@@ -695,6 +706,7 @@ export interface FileRouteTypes {
     | '/my-car/appointments'
     | '/my-car/book'
     | '/my-car/history'
+    | '/passport/$token'
     | '/quote/$quoteId'
     | '/vehicles/$unitId'
     | '/floor/'
@@ -742,6 +754,7 @@ export interface RootRouteChildren {
   CheckinTokenRoute: typeof CheckinTokenRoute
   InspectTokenRoute: typeof InspectTokenRoute
   InspectionInspectionIdRoute: typeof InspectionInspectionIdRoute
+  PassportTokenRoute: typeof PassportTokenRoute
   QuoteQuoteIdRoute: typeof QuoteQuoteIdRoute
   ApiRetentionRunRoute: typeof ApiRetentionRunRoute
 }
@@ -992,6 +1005,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/my-car/history'
       preLoaderRoute: typeof MyCarHistoryRouteImport
       parentRoute: typeof MyCarRoute
+    }
+    '/passport/$token': {
+      id: '/passport/$token'
+      path: '/passport/$token'
+      fullPath: '/passport/$token'
+      preLoaderRoute: typeof PassportTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/quote/$quoteId': {
       id: '/quote/$quoteId'
@@ -1331,6 +1351,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckinTokenRoute: CheckinTokenRoute,
   InspectTokenRoute: InspectTokenRoute,
   InspectionInspectionIdRoute: InspectionInspectionIdRoute,
+  PassportTokenRoute: PassportTokenRoute,
   QuoteQuoteIdRoute: QuoteQuoteIdRoute,
   ApiRetentionRunRoute: ApiRetentionRunRoute,
 }

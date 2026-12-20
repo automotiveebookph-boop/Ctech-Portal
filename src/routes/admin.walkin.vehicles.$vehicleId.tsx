@@ -17,6 +17,7 @@ import { formatPHPhone } from "@/lib/phone";
 import { VehicleQuickModal } from "@/components/VehicleQuickModal";
 import { JobOrderModal } from "@/components/JobOrderModal";
 import { ServiceRecordModal } from "@/components/ServiceRecordModal";
+import { PassportHandoff } from "@/components/PassportHandoff";
 
 export const Route = createFileRoute("/admin/walkin/vehicles/$vehicleId")({
   component: VehicleProfilePage,
@@ -137,6 +138,16 @@ function VehicleProfilePage() {
       </header>
 
       <main className="p-4 md:p-8">
+        <div className="mb-6">
+          <PassportHandoff
+            vehicleId={vehicle.id}
+            plateNumber={vehicle.plate_number}
+            vehicleModel={`${vehicle.year} ${vehicle.make} ${vehicle.model}`.trim()}
+            ownerName={customer?.full_name}
+            phone={customer?.phone}
+          />
+        </div>
+
         <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <SummaryCard label="Current Mileage" value={`${vehicle.current_km.toLocaleString()} km`} />
           <SummaryCard label="Last Service" value={vehicle.last_service_date ? formatDate(vehicle.last_service_date) : "—"} />
