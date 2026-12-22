@@ -1,5 +1,3 @@
-import { Wrench } from "lucide-react";
-
 export function CTechLogo({
   variant = "light",
   size = "md",
@@ -7,8 +5,9 @@ export function CTechLogo({
   variant?: "light" | "dark";
   size?: "sm" | "md";
 }) {
-  const square = size === "sm" ? "h-9 w-9" : "h-12 w-12";
-  const icon = size === "sm" ? 18 : 24;
+  const shield = size === "sm" ? "h-9" : "h-12";
+  const shieldPx = size === "sm" ? 36 : 48;
+  const shieldW = size === "sm" ? 34 : 46;
   const wordmark = size === "sm" ? "text-base" : "text-xl";
   const sub = size === "sm" ? "text-[9px]" : "text-[10px]";
   const wordColor = variant === "light" ? "text-white" : "text-[#0F1E3A]";
@@ -16,16 +15,15 @@ export function CTechLogo({
 
   return (
     <div className="flex items-center gap-3">
-      <div
-        className={`${square} flex items-center justify-center rounded-md`}
-        style={{ backgroundColor: "#C9A227" }}
-      >
-        <Wrench size={icon} className="text-white" strokeWidth={2.25} />
-      </div>
+      <img
+        src="/ctech-shield.png"
+        alt=""
+        width={shieldW}
+        height={shieldPx}
+        className={`${shield} w-auto shrink-0 object-contain`}
+      />
       <div className="leading-tight">
-        <div className={`${wordmark} font-bold tracking-tight ${wordColor}`}>
-          C-TECH
-        </div>
+        <div className={`${wordmark} font-bold tracking-tight ${wordColor}`}>C-TECH</div>
         <div
           className={`${sub} font-medium uppercase ${subColor}`}
           style={{ letterSpacing: "0.25em" }}
