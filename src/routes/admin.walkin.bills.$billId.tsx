@@ -8,6 +8,7 @@ import { publicBillUrl } from "@/lib/quotation-message";
 import { downloadBillPdf } from "@/lib/bill-pdf";
 import { SendQuotationModal } from "@/components/SendQuotationModal";
 import { BillDocument, fmtDate, type BillHeader, type BillLine } from "@/components/BillDocument";
+import { PassportHandoff } from "@/components/PassportHandoff";
 
 export const Route = createFileRoute("/admin/walkin/bills/$billId")({
   component: BillDetailPage,
@@ -181,6 +182,15 @@ function BillDetailPage() {
         </div>
 
         <aside className="order-first h-fit space-y-4 xl:order-last">
+          {(bill.plate_number || bill.vehicle_id) && (
+            <PassportHandoff
+              vehicleId={bill.vehicle_id}
+              plateNumber={bill.plate_number || ""}
+              vehicleModel={bill.vehicle_description || "Vehicle"}
+              ownerName={bill.client_name}
+              phone={bill.client_contact}
+            />
+          )}
           <section className="rounded-xl border border-stone-200 bg-white p-4">
             <h2 className="mb-3 text-sm font-bold" style={{ color: "#0F1E3A" }}>Payments</h2>
             <div className="mb-3 space-y-1 text-sm">

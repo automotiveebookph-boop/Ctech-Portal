@@ -23,6 +23,7 @@ import {
   type InspectionStatus,
 } from "@/lib/floor";
 import { applyPolish, floorApi, markSms, releaseFloorJob } from "@/lib/floor-db";
+import { PassportHandoff } from "@/components/PassportHandoff";
 
 const DRAFT_KEY = "ctech-floor-draft-v1";
 const PHOTO_KEY = "ctech-floor-item-photos-v1";
@@ -1164,7 +1165,17 @@ function Done({ record, onNext }: { record: FloorRecord; onNext: () => void }) {
           Open check-in preview
         </a>
       </Output>
-      <Output n={5} title="PMS reminder">
+      <Output n={5} title="Vehicle Passport">
+        <PassportHandoff
+          vehicleId={record.vehicleId}
+          plateNumber={record.plateNumber}
+          vehicleModel={record.vehicleModel}
+          ownerName={record.customerName}
+          phone={record.customerPhone}
+          nextPmsDate={record.nextPmsDate}
+        />
+      </Output>
+      <Output n={6} title="PMS reminder">
         <p className="text-sm">
           Next visit {formatDatePh(record.nextPmsDate)}
           {record.pmsMonths ? ` · ${record.pmsMonths} months` : ""}.

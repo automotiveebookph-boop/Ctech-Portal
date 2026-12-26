@@ -18,6 +18,7 @@ import { VehicleQuickModal } from "@/components/VehicleQuickModal";
 import { JobOrderModal } from "@/components/JobOrderModal";
 import { BookAppointmentModal } from "@/components/BookAppointmentModal";
 import { ServiceRecordModal } from "@/components/ServiceRecordModal";
+import { PassportHandoff } from "@/components/PassportHandoff";
 
 export const Route = createFileRoute("/admin/walkin/customers/$customerId")({
   component: CustomerProfilePage,
@@ -203,6 +204,16 @@ function CustomerProfilePage() {
                       <div>Mileage: <span className="font-semibold text-stone-700">{v.current_km.toLocaleString()} km</span></div>
                       <div>Last Service: <span className="font-semibold text-stone-700">{v.last_service_date ? formatDate(v.last_service_date) : "—"}</span></div>
                       <div>Next Service: <span className="font-semibold text-stone-700">{v.next_service_km.toLocaleString()} km</span></div>
+                    </div>
+                    <div className="mt-4">
+                      <PassportHandoff
+                        compact
+                        vehicleId={v.id}
+                        plateNumber={v.plate_number}
+                        vehicleModel={`${v.year} ${v.make} ${v.model}`.trim()}
+                        ownerName={customer.full_name}
+                        phone={customer.phone}
+                      />
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Link

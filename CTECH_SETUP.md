@@ -205,3 +205,20 @@ Apply `supabase/migrations/20261218120000_floor_jobs.sql` on project `azcrctokes
 Releasing a car writes `floor_jobs`, a `service_history` row (which queues the usual retention reminders), then moves the `pms_due` row to the 3-month, 6-month, or custom date picked on screen 3. The customer report is `/inspect/<token>`. The same-day check-in is `/checkin/<token>`. Draft Facebook and Google posts live in **Post Queue** (`/floor/content`) and are never auto-published.
 
 Without the migration, the same phone can still finish the flow in preview mode (report, check-in, and drafts stay in that browser). AI scan, voice transcription, live SMS, and the owner Telegram ping stay off until their keys are set. See `.env.example` for `LLM_API_KEY`, `SMS_PROVIDER`, Semaphore or PhilSMS, and `CTECH_BOOKING_URL`.
+
+---
+
+## 11. Vehicle Passport (permanent owner link)
+
+Apply `supabase/migrations/20261220120000_vehicle_passport.sql` on project `azcrctokesvpwxdptatl` after the shop-floor migration.
+
+Every plate gets one unguessable `passport_token`. Existing cars are backfilled. New vehicles and `/floor` releases get a token automatically. The public page is `/passport/<token>` — no login. The payload shows first name and last-4 phone only; home address is never returned.
+
+Staff copy a Taglish Messenger/SMS message and print a receipt / windshield QR from:
+
+- `/floor` after **Job Complete**
+- the walk-in vehicle record
+- the customer profile vehicle cards
+- a walk-in bill that has a plate
+
+Without the migration, the same phone can still open a preview passport stored in that browser.
