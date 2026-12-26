@@ -1408,7 +1408,17 @@
     gap: 7px;
   }
   .footer-powered a:hover { color: var(--yellow); }
-  .footer-powered img { height: 24px; width: auto; vertical-align: middle; }
+  .footer-powered img {
+    height: 28px;
+    width: 28px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+  @media (max-width: 640px) {
+    .footer-powered img { height: 26px; width: 26px; }
+  }
 
   /* ── SUCCESS STATE ── */
   .success-state {
@@ -2420,7 +2430,7 @@ src="https://www.facebook.com/tr?id=2106681396587140&ev=PageView&noscript=1"
     <div class="footer-powered">
       Powered by
       <a href="https://dealerpathsystems.com" target="_blank" rel="noopener">
-        <img src="assets/dealerpath-sm.png" alt="DealerPath Systems">
+        <img src="assets/dealerpath-sm.png" width="128" height="128" alt="DealerPath Systems">
         DealerPath Systems
       </a>
     </div>
